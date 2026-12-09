@@ -5,6 +5,7 @@
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 repo_root=$(CDPATH= cd -- "$here/../.." && pwd) || exit 1
 . "$here/lib.sh"
+unset WIN_HOST FAKE_SSH_RC
 trap cleanup_fakes EXIT
 
 WIN="$repo_root/scripts/mac/win"

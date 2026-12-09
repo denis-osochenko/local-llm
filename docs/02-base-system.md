@@ -160,32 +160,37 @@ UEFI updates can renumber entries.
 Before rebooting, `win` asks llama-server whether it is processing a
 request. If it is, `win` refuses (exit 1) — `-f` skips the check. If the
 server is down or the API key can't be read, `win` warns on stderr and
-carries on. `-n` is a dry run: it prints the Windows entry and the busy
+carries on. llama-server and its key arrive in guide 04; until then `win`
+warns that it can't read the key and skips the busy check. `-n` is a dry run: it prints the Windows entry and the busy
 state, changes nothing, and exits 1 if a real run would refuse.
-
-`win` sets BootNext and schedules the reboot as root, so it re-runs
-itself with `sudo`.
 
 From the **Mac**, in this repo:
 
 ```bash
 # Mac
+mkdir -p ~/.local/bin
 ln -sfn "$PWD/scripts/mac/win" ~/.local/bin/win
 # box
 scp scripts/box/win ubuntu-server:/tmp/win
 ssh -t ubuntu-server 'sudo install -m 755 /tmp/win /usr/local/bin/win && rm /tmp/win'
 ```
 
-`win` re-runs itself with sudo on every call, and over ssh there is no
-terminal to type a password. Allow passwordless sudo for this one
-root-owned script, nothing else. On the box:
+`~/.local/bin` must be on your PATH, e.g. `export PATH="$HOME/.local/bin:$PATH"`
+in `~/.zshrc`. `WIN_HOST` overrides the Mac's target host. At the box
+console (logged in as the box user) the same `win` works.
+
+`win` needs root (BootNext, the root-only API key), so after parsing
+options it re-runs itself with `sudo`. Over ssh there is no terminal for a
+password, so allow passwordless sudo for this one root-owned script,
+nothing else. On the box:
 
 ```bash
 # box
 echo "$USER ALL=(root) NOPASSWD: /usr/local/bin/win" > /tmp/win.sudoers
-visudo -cf /tmp/win.sudoers      # must print "parsed OK"
-sudo install -m 440 -o root -g root /tmp/win.sudoers /etc/sudoers.d/win && rm /tmp/win.sudoers
+visudo -cf /tmp/win.sudoers && sudo install -m 440 -o root -g root /tmp/win.sudoers /etc/sudoers.d/win && rm /tmp/win.sudoers
 ```
+
+`visudo` must print "parsed OK"; the install only runs if it does.
 
 If your user already has `NOPASSWD: ALL`, this step changes nothing and
 can be skipped.

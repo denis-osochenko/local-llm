@@ -38,7 +38,7 @@ if [ $# -ne 0 ]; then
   exit 2
 fi
 
-# Not root: re-exec with sudo (the box has passwordless sudo).
+# Not root: re-exec with sudo (relies on the /etc/sudoers.d/win rule, or NOPASSWD).
 # Re-run with the original args (getopts has consumed them from $@).
 if [ "$(id -u)" != "0" ]; then
   exec sudo "$0" ${args[@]+"${args[@]}"}
@@ -104,7 +104,8 @@ if ! efibootmgr --bootnext "$entry"; then
 fi
 
 if ! systemd-run --on-active=3 /usr/bin/systemctl reboot; then
-  echo "win: failed to schedule reboot" >&2
+  efibootmgr --delete-bootnext >/dev/null 2>&1
+  echo "win: failed to schedule reboot; BootNext cleared" >&2
   exit 1
 fi
 

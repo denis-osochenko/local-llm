@@ -177,6 +177,7 @@ test_reboot_schedule_failure() {
   if [ -n "$ERR" ]; then state=nonempty; else state=empty; fi
   assert_eq nonempty "$state" "schedule failure: error on stderr"
   assert_not_contains "$OUT" "Rebooting into Windows" "schedule failure: no success message"
+  assert_contains "$(log_contents)" "efibootmgr --delete-bootnext" "schedule failure: BootNext cleared"
 }
 
 test_dry_run_changes_nothing() {
@@ -198,6 +199,18 @@ test_dry_run_server_down() {
   box_run -n
   assert_eq 0 "$RC" "dry run, server down: exit 0"
   assert_contains "$OUT" "busy state: unknown (curl exit 22)" "dry run, server down: reports unknown state"
+}
+
+test_dry_run_no_key() {
+  box_setup
+  WIN_KEY_FILE=/nonexistent
+  export WIN_KEY_FILE
+  box_run -n
+  assert_eq 0 "$RC" "dry run, no key: exit 0"
+  assert_contains "$OUT" "busy state: unknown (no API key)" "dry run, no key: reports unknown state"
+  local state
+  if [ -n "$ERR" ]; then state=nonempty; else state=empty; fi
+  assert_eq nonempty "$state" "dry run, no key: warns on stderr"
 }
 
 test_dry_run_busy() {
@@ -222,6 +235,7 @@ test_combined_flags() {
   assert_eq 0 "$RC" "combined -nf: exit 0"
   local log
   log=$(log_contents)
+  assert_contains "$OUT" "busy state: not checked (-f)" "combined -nf: reports unchecked busy state"
   assert_not_contains "$log" "curl" "combined -nf: no busy check"
   assert_not_contains "$log" "--bootnext" "combined -nf: no BootNext set"
   assert_not_contains "$log" "systemd-run" "combined -nf: no reboot"
@@ -242,10 +256,13 @@ test_reexecs_with_sudo() {
 
 test_unknown_option() {
   box_setup
+  FAKE_UID=1000
+  export FAKE_UID
   box_run -x
   assert_eq 2 "$RC" "unknown option: exit 2"
   assert_contains "$ERR" "usage" "unknown option: prints usage"
   assert_not_contains "$(log_contents)" "--bootnext" "unknown option: nothing changed"
+  assert_not_contains "$(log_contents)" "sudo" "unknown option: no sudo"
 }
 
 test_positional_arg() {
@@ -258,9 +275,12 @@ test_positional_arg() {
 
 test_help() {
   box_setup
+  FAKE_UID=1000
+  export FAKE_UID
   box_run -h
   assert_eq 0 "$RC" "help: exit 0"
   assert_contains "$OUT" "usage" "help: prints usage"
+  assert_not_contains "$(log_contents)" "sudo" "help: no sudo"
 }
 
 run_tests \
@@ -277,6 +297,7 @@ run_tests \
   test_reboot_schedule_failure \
   test_dry_run_changes_nothing \
   test_dry_run_server_down \
+  test_dry_run_no_key \
   test_dry_run_busy \
   test_combined_flags \
   test_reexecs_with_sudo \

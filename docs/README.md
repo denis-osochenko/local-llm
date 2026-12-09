@@ -7,8 +7,8 @@ tasks to sub-agents that use the local model.
 
 Boot strategy: **two completely separate drives, no shared bootloader.**
 Each drive has its own EFI partition. Ubuntu is the default boot entry in
-the UEFI; press **F11** at power-on to choose Windows. No GRUB menu
-is used to pick between operating systems.
+the UEFI; press **F11** at power-on to choose Windows, or run `win` (guide 02 §8) to reboot into Windows once
+from the Mac. No GRUB menu is used to pick between operating systems.
 
 | # | Guide | Status |
 |---|-------|--------|
