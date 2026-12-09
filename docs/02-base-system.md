@@ -164,8 +164,7 @@ carries on. `-n` is a dry run: it prints the Windows entry and the busy
 state, changes nothing, and exits 1 if a real run would refuse.
 
 `win` sets BootNext and schedules the reboot as root, so it re-runs
-itself with `sudo`. That needs the box user's passwordless sudo (already
-in place on this box).
+itself with `sudo`.
 
 From the **Mac**, in this repo:
 
@@ -174,8 +173,22 @@ From the **Mac**, in this repo:
 ln -sfn "$PWD/scripts/mac/win" ~/.local/bin/win
 # box
 scp scripts/box/win ubuntu-server:/tmp/win
-ssh ubuntu-server 'sudo install -m 755 /tmp/win /usr/local/bin/win && rm /tmp/win'
+ssh -t ubuntu-server 'sudo install -m 755 /tmp/win /usr/local/bin/win && rm /tmp/win'
 ```
+
+`win` re-runs itself with sudo on every call, and over ssh there is no
+terminal to type a password. Allow passwordless sudo for this one
+root-owned script, nothing else. On the box:
+
+```bash
+# box
+echo "$USER ALL=(root) NOPASSWD: /usr/local/bin/win" > /tmp/win.sudoers
+visudo -cf /tmp/win.sudoers      # must print "parsed OK"
+sudo install -m 440 -o root -g root /tmp/win.sudoers /etc/sudoers.d/win && rm /tmp/win.sudoers
+```
+
+If your user already has `NOPASSWD: ALL`, this step changes nothing and
+can be skipped.
 
 The Mac `win` is a thin wrapper: it runs the box's `win` over ssh
 (`ubuntu-server`, 5 s connect timeout) and returns its exit code. If the
