@@ -149,6 +149,51 @@ Under sustained load, Gen5 drives with weak cooling can throttle at around
 80°C or above. If idle temperatures are already above about 60°C, recheck
 the heatsink pad.
 
+## 8. `win`: reboot into Windows
+
+`win` reboots the box into Windows for one boot. It sets UEFI's BootNext
+to the **Windows Boot Manager** entry and schedules a reboot 3 seconds
+later. The next normal power-on boots Ubuntu again — no F11 needed. The
+entry number is looked up in `efibootmgr` each time, never hardcoded:
+UEFI updates can renumber entries.
+
+Before rebooting, `win` asks llama-server whether it is processing a
+request. If it is, `win` refuses (exit 1) — `-f` skips the check. If the
+server is down or the API key can't be read, `win` warns on stderr and
+carries on. `-n` is a dry run: it prints the Windows entry and the busy
+state, changes nothing, and exits 1 if a real run would refuse.
+
+`win` sets BootNext and schedules the reboot as root, so it re-runs
+itself with `sudo`. That needs the box user's passwordless sudo (already
+in place on this box).
+
+From the **Mac**, in this repo:
+
+```bash
+# Mac
+ln -sfn "$PWD/scripts/mac/win" ~/.local/bin/win
+# box
+scp scripts/box/win ubuntu-server:/tmp/win
+ssh ubuntu-server 'sudo install -m 755 /tmp/win /usr/local/bin/win && rm /tmp/win'
+```
+
+The Mac `win` is a thin wrapper: it runs the box's `win` over ssh
+(`ubuntu-server`, 5 s connect timeout) and returns its exit code. If the
+box doesn't answer, it prints `box unreachable (off, or already in
+Windows?)` and exits 255.
+
+Check from the Mac:
+
+```bash
+win -n     # prints the Windows entry and busy state, changes nothing
+```
+
+Tests (Mac, in this repo):
+
+```bash
+/bin/bash scripts/tests/test_box_win.sh && /bin/bash scripts/tests/test_mac_win.sh
+```
+
 ## Checklist
 
 - [ ] `ip -4 -br addr` shows `192.168.100.15`
@@ -157,3 +202,4 @@ the heatsink pad.
 - [ ] `sudo ufw status` is active, with SSH allowed from 192.168.100.0/24 only
 - [ ] `timedatectl` shows the right zone and is synchronized
 - [ ] `unattended-upgrades` is enabled
+- [ ] `win -n` from the Mac prints the Windows entry and exits 0 (nothing reboots)

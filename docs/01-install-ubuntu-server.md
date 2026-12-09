@@ -314,6 +314,7 @@ Guide 02's router reservation goes by MAC, so it isn't affected.
 From now on:
 - **Power on** → Ubuntu (the server).
 - **Power on + F11 → Windows Boot Manager** → Windows for the evening.
+- **`win` from the Mac** → Windows for one boot, back to Ubuntu on the next power-on (guide 02, step 8).
 
 ## 13. Fix the clock jumping between the two OSes
 
