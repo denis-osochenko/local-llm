@@ -168,7 +168,7 @@ back the result:
 
 ```bash
 mkdir -p ~/.claude/agents
-ln -s /Users/denys/Archive/OpenSource/localagents/agents/claude-code/local-agent.md ~/.claude/agents/local-agent.md
+ln -s ~/src/localagents/agents/claude-code/local-agent.md ~/.claude/agents/local-agent.md
 ```
 
 Restart Claude Code (or `/mcp` → reconnect), then check:
