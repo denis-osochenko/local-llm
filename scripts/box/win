@@ -1,0 +1,98 @@
+#!/bin/bash
+# win — reboot this box into Windows for one boot (UEFI BootNext).
+# The next normal power-on boots Ubuntu again.
+#
+#   win [-n] [-f] [-h]
+#     -n  dry run: show the Windows boot entry and busy state, change nothing
+#     -f  force: skip the llama-server busy check
+#     -h  show usage
+
+set -u
+
+key_file="${WIN_KEY_FILE:-/etc/llama/api-key}"
+slots_url="${WIN_SLOTS_URL:-http://127.0.0.1:8080/slots}"
+
+usage() {
+  echo "usage: win [-n] [-f] [-h]"
+  echo "  -n  dry run: show the Windows boot entry and busy state, change nothing"
+  echo "  -f  force: skip the llama-server busy check"
+  echo "  -h  show this help"
+}
+
+dry=0
+force=0
+args=("$@")
+while getopts ':nfh' opt; do
+  case $opt in
+    n) dry=1 ;;
+    f) force=1 ;;
+    h) usage; exit 0 ;;
+    \?) echo "win: unknown option: -$OPTARG" >&2; usage >&2; exit 2 ;;
+    :) echo "win: option requires an argument: -$OPTARG" >&2; usage >&2; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+if [ $# -ne 0 ]; then
+  echo "win: unexpected argument: $1" >&2
+  usage >&2
+  exit 2
+fi
+
+# Not root: re-exec with sudo (the box has passwordless sudo).
+# Re-run with the original args (getopts has consumed them from $@).
+if [ "$(id -u)" != "0" ]; then
+  exec sudo "$0" ${args[@]+"${args[@]}"}
+fi
+
+# Busy check: never kill a running local-agent job. -f skips it.
+# Server down, failed request, unreadable key -> warn and carry on.
+if [ "$force" -ne 1 ]; then
+  key=$(cat "$key_file" 2>/dev/null) || key=""
+  if [ -z "$key" ]; then
+    echo "win: cannot read API key from $key_file; skipping busy check" >&2
+  else
+    slots=$(curl -fsS -m 3 -H "Authorization: Bearer $key" "$slots_url" 2>/dev/null)
+    curl_rc=$?
+    if [ "$curl_rc" -ne 0 ]; then
+      echo "win: busy check failed (curl exit $curl_rc); continuing" >&2
+    elif printf '%s\n' "$slots" | grep -E '"is_processing"[[:space:]]*:[[:space:]]*true' >/dev/null 2>&1; then
+      echo "win: llama-server is processing a job; refusing to reboot (use -f to override)" >&2
+      exit 1
+    fi
+  fi
+fi
+
+# Find the Windows entry. The number is looked up, never hardcoded:
+# UEFI updates renumber entries. Active entries carry a * after the number,
+# inactive ones a second space, so allow one or more blanks.
+entry_line=$(efibootmgr | grep -E '^Boot[0-9A-Fa-f]{4}\*?[[:space:]]+Windows Boot Manager' | sed -n '1p')
+if [ -z "$entry_line" ]; then
+  echo "win: no 'Windows Boot Manager' entry in efibootmgr output" >&2
+  exit 1
+fi
+entry=$(printf '%s\n' "$entry_line" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*$/\1/p')
+
+if [ "$dry" -eq 1 ]; then
+  echo "win: Windows boot entry: $entry"
+  echo "win: entry line: $entry_line"
+  if [ "$force" -eq 1 ]; then
+    echo "win: busy state: not checked (-f)"
+  else
+    echo "win: busy state: not busy"
+  fi
+  echo "win: dry run, nothing changed"
+  exit 0
+fi
+
+if ! efibootmgr --bootnext "$entry"; then
+  echo "win: efibootmgr --bootnext $entry failed; not rebooting" >&2
+  exit 1
+fi
+
+if ! systemd-run --on-active=3 /usr/bin/systemctl reboot; then
+  echo "win: failed to schedule reboot" >&2
+  exit 1
+fi
+
+echo "Rebooting into Windows in 3 s"
+exit 0
