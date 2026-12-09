@@ -152,7 +152,7 @@ the heatsink pad.
 ## 8. `win`: reboot into Windows
 
 `win` reboots the box into Windows for one boot. It sets UEFI's BootNext
-to the **Windows Boot Manager** entry and schedules a reboot 3 seconds
+to the **Windows Boot Manager** entry and schedules a reboot 1 second
 later. The next normal power-on boots Ubuntu again — no F11 needed. The
 entry number is looked up in `efibootmgr` each time, never hardcoded:
 UEFI updates can renumber entries.

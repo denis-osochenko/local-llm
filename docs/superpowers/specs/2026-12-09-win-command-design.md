@@ -35,9 +35,11 @@ entries); a reboot that the SSH session reports as a failure.
 3. Find the line `BootXXXX* Windows Boot Manager` in `efibootmgr` output;
    take `XXXX`. None → exit 1, no changes.
 4. `efibootmgr --bootnext XXXX`. Fails → exit 1, no reboot.
-5. Schedule reboot in 3 s: `systemd-run --on-active=3 /usr/bin/systemctl reboot`,
-   print "Rebooting into Windows in 3 s", exit 0. The delay lets SSH return
-   cleanly.
+5. Schedule reboot in 1 s:
+   `systemd-run --on-active=1 --timer-property=AccuracySec=100ms
+   /usr/bin/systemctl reboot`, print "Rebooting into Windows in 1 s",
+   exit 0. The delay lets SSH return cleanly. AccuracySec=100ms is
+   needed because timers default to a 1 min accuracy window.
 - `-n` dry run: report busy state and the entry found, change nothing.
 - `-f` skip the busy check. `-h` usage. Unknown option → usage, exit 2.
 

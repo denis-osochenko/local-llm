@@ -103,11 +103,12 @@ if ! efibootmgr --bootnext "$entry"; then
   exit 1
 fi
 
-if ! systemd-run --on-active=3 /usr/bin/systemctl reboot; then
+# systemd timers default to a 1 min accuracy window, which delayed the reboot by up to a minute.
+if ! systemd-run --on-active=1 --timer-property=AccuracySec=100ms /usr/bin/systemctl reboot; then
   efibootmgr --delete-bootnext >/dev/null 2>&1
   echo "win: failed to schedule reboot; BootNext cleared" >&2
   exit 1
 fi
 
-echo "Rebooting into Windows in 3 s"
+echo "Rebooting into Windows in 1 s"
 exit 0

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mac-side `win`: thin wrapper that runs the box-side `win` over ssh.
-# The box reboots ~3 s after a successful call, so let ssh return first:
+# The box reboots ~1 s after a successful call, so let ssh return first:
 # capture the exit code instead of exec-ing.
 
 ssh -o ConnectTimeout=5 "${WIN_HOST:-ubuntu-server}" win "$@"

@@ -37,15 +37,15 @@ test_reboots_into_windows() {
   box_setup
   box_run
   assert_eq 0 "$RC" "reboot: exit 0"
-  assert_contains "$OUT" "Rebooting into Windows in 3 s" "reboot: prints schedule message"
+  assert_contains "$OUT" "Rebooting into Windows in 1 s" "reboot: prints schedule message"
   local log n1 n2 order
   log=$(log_contents)
   assert_contains "$log" "efibootmgr --bootnext 0002" "sets BootNext to the Windows entry"
-  assert_contains "$log" "systemd-run --on-active=3 /usr/bin/systemctl reboot" "schedules the reboot"
+  assert_contains "$log" "systemd-run --on-active=1 --timer-property=AccuracySec=100ms /usr/bin/systemctl reboot" "schedules the reboot"
   assert_contains "$log" "curl" "checks the llama server"
   assert_contains "$log" "Authorization: Bearer testkey" "sends the API key"
   n1=$(grep -n 'efibootmgr --bootnext 0002' "$FAKE_LOG" | sed -n 's/:.*//p')
-  n2=$(grep -n 'systemd-run --on-active=3' "$FAKE_LOG" | sed -n 's/:.*//p')
+  n2=$(grep -n 'systemd-run --on-active=' "$FAKE_LOG" | sed -n 's/:.*//p')
   if [ -n "$n1" ] && [ -n "$n2" ] && [ "$n2" -gt "$n1" ]; then order=ok; else order=bad; fi
   assert_eq ok "$order" "reboot is scheduled after BootNext is set"
 }
