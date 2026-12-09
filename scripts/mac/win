@@ -1,0 +1,11 @@
+#!/bin/bash
+# Mac-side `win`: thin wrapper that runs the box-side `win` over ssh.
+# The box reboots ~3 s after a successful call, so let ssh return first:
+# capture the exit code instead of exec-ing.
+
+ssh -o ConnectTimeout=5 "${WIN_HOST:-ubuntu-server}" win "$@"
+rc=$?
+if [ "$rc" -eq 255 ]; then
+  echo "box unreachable (off, or already in Windows?)" >&2
+fi
+exit "$rc"
