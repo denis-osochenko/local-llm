@@ -24,7 +24,7 @@ setup_fakes() {
   mkdir -p "$FAKE_BIN"
   : > "$FAKE_LOG"
   PATH="$FAKE_BIN:$PATH"
-  export PATH FAKE_BIN FAKE_LOG FAKE_EFI_LIST FAKE_SLOTS FAKE_UID FAKE_CURL_RC FAKE_EFI_SET_RC FAKE_SSH_RC
+  export PATH FAKE_BIN FAKE_LOG FAKE_EFI_LIST FAKE_SLOTS FAKE_UID FAKE_CURL_RC FAKE_EFI_SET_RC FAKE_SYSTEMD_RUN_RC FAKE_SSH_RC
   printf '%s\n' "$FAKE_DIR" >> "$FAKE_STATE_FILE"
 
   cat > "$FAKE_BIN/efibootmgr" <<'FAKE'
@@ -49,7 +49,7 @@ FAKE
   cat > "$FAKE_BIN/systemd-run" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "systemd-run $*" >> "$FAKE_LOG"
-exit 0
+exit "${FAKE_SYSTEMD_RUN_RC:-0}"
 FAKE
 
   cat > "$FAKE_BIN/id" <<'FAKE'
@@ -71,6 +71,12 @@ FAKE
 
   for f in efibootmgr curl systemd-run id sudo ssh; do
     chmod 755 "$FAKE_BIN/$f"
+  done
+
+  # A fake that does not shadow the real command means a test would hit the
+  # real box (sudo reboot!). Refuse to run with broken fakes.
+  for f in efibootmgr curl systemd-run id sudo ssh; do
+    [ "$(command -v "$f")" = "$FAKE_BIN/$f" ] || return 1
   done
 }
 

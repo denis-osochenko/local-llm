@@ -45,21 +45,33 @@ if [ "$(id -u)" != "0" ]; then
 fi
 
 # Busy check: never kill a running local-agent job. -f skips it.
-# Server down, failed request, unreadable key -> warn and carry on.
-if [ "$force" -ne 1 ]; then
+# Server down, failed request, unreadable key -> warn, state unknown, carry on.
+busy_state=""
+if [ "$force" -eq 1 ]; then
+  busy_state="not checked (-f)"
+else
   key=$(cat "$key_file" 2>/dev/null) || key=""
   if [ -z "$key" ]; then
+    busy_state="unknown (no API key)"
     echo "win: cannot read API key from $key_file; skipping busy check" >&2
   else
     slots=$(curl -fsS -m 3 -H "Authorization: Bearer $key" "$slots_url" 2>/dev/null)
     curl_rc=$?
     if [ "$curl_rc" -ne 0 ]; then
+      busy_state="unknown (curl exit $curl_rc)"
       echo "win: busy check failed (curl exit $curl_rc); continuing" >&2
     elif printf '%s\n' "$slots" | grep -E '"is_processing"[[:space:]]*:[[:space:]]*true' >/dev/null 2>&1; then
-      echo "win: llama-server is processing a job; refusing to reboot (use -f to override)" >&2
-      exit 1
+      busy_state="busy"
+    else
+      busy_state="not busy"
     fi
   fi
+fi
+
+# A real run refuses while busy, before touching efibootmgr.
+if [ "$dry" -ne 1 ] && [ "$busy_state" = "busy" ]; then
+  echo "win: llama-server is processing a job; refusing to reboot (use -f to override)" >&2
+  exit 1
 fi
 
 # Find the Windows entry. The number is looked up, never hardcoded:
@@ -75,12 +87,14 @@ entry=$(printf '%s\n' "$entry_line" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*$/\1/
 if [ "$dry" -eq 1 ]; then
   echo "win: Windows boot entry: $entry"
   echo "win: entry line: $entry_line"
-  if [ "$force" -eq 1 ]; then
-    echo "win: busy state: not checked (-f)"
-  else
-    echo "win: busy state: not busy"
+  echo "win: busy state: $busy_state"
+  if [ "$busy_state" = "busy" ]; then
+    echo "win: a real run would refuse (use -f to override)"
   fi
   echo "win: dry run, nothing changed"
+  if [ "$busy_state" = "busy" ]; then
+    exit 1
+  fi
   exit 0
 fi
 

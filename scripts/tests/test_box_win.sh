@@ -18,7 +18,7 @@ export FAKE_EFI_LIST
 
 # Per-test fixture setup: fresh fakes, idle server, readable key file.
 box_setup() {
-  setup_fakes
+  setup_fakes || exit 1
   export FAKE_SLOTS='[{"id":0,"is_processing":false}]'
   KEYFILE="$FAKE_DIR/keyfile"
   printf 'testkey' > "$KEYFILE"
@@ -167,15 +167,51 @@ test_bootnext_failure_no_reboot() {
   assert_not_contains "$(log_contents)" "systemd-run" "bootnext failure: no reboot"
 }
 
+test_reboot_schedule_failure() {
+  box_setup
+  FAKE_SYSTEMD_RUN_RC=1
+  export FAKE_SYSTEMD_RUN_RC
+  box_run
+  assert_eq 1 "$RC" "schedule failure: exit 1"
+  local state
+  if [ -n "$ERR" ]; then state=nonempty; else state=empty; fi
+  assert_eq nonempty "$state" "schedule failure: error on stderr"
+  assert_not_contains "$OUT" "Rebooting into Windows" "schedule failure: no success message"
+}
+
 test_dry_run_changes_nothing() {
   box_setup
   box_run -n
   assert_eq 0 "$RC" "dry run: exit 0"
   assert_contains "$OUT" "0002" "dry run: prints the entry number"
+  assert_contains "$OUT" "busy state: not busy" "dry run: reports the busy state"
   local log
   log=$(log_contents)
   assert_not_contains "$log" "--bootnext" "dry run: no BootNext set"
   assert_not_contains "$log" "systemd-run" "dry run: no reboot"
+}
+
+test_dry_run_server_down() {
+  box_setup
+  FAKE_CURL_RC=22
+  export FAKE_CURL_RC
+  box_run -n
+  assert_eq 0 "$RC" "dry run, server down: exit 0"
+  assert_contains "$OUT" "busy state: unknown (curl exit 22)" "dry run, server down: reports unknown state"
+}
+
+test_dry_run_busy() {
+  box_setup
+  FAKE_SLOTS='[{"id":0,"is_processing":true}]'
+  export FAKE_SLOTS
+  box_run -n
+  assert_eq 1 "$RC" "dry run, busy: exit 1"
+  assert_contains "$OUT" "0002" "dry run, busy: prints the entry number"
+  assert_contains "$OUT" "busy state: busy" "dry run, busy: reports busy"
+  local log
+  log=$(log_contents)
+  assert_not_contains "$log" "--bootnext" "dry run, busy: no BootNext set"
+  assert_not_contains "$log" "systemd-run" "dry run, busy: no reboot"
 }
 
 test_combined_flags() {
@@ -212,6 +248,14 @@ test_unknown_option() {
   assert_not_contains "$(log_contents)" "--bootnext" "unknown option: nothing changed"
 }
 
+test_positional_arg() {
+  box_setup
+  box_run extra
+  assert_eq 2 "$RC" "positional arg: exit 2"
+  assert_contains "$ERR" "usage" "positional arg: prints usage"
+  assert_not_contains "$(log_contents)" "--bootnext" "positional arg: nothing changed"
+}
+
 test_help() {
   box_setup
   box_run -h
@@ -230,8 +274,12 @@ run_tests \
   test_key_unreadable_carries_on \
   test_no_windows_entry \
   test_bootnext_failure_no_reboot \
+  test_reboot_schedule_failure \
   test_dry_run_changes_nothing \
+  test_dry_run_server_down \
+  test_dry_run_busy \
   test_combined_flags \
   test_reexecs_with_sudo \
   test_unknown_option \
+  test_positional_arg \
   test_help
