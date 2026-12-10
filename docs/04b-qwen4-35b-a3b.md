@@ -26,7 +26,7 @@ Skip the ACO / buun forks: their extras (turbo4 KV, KV paging, 1M context) only 
 | Quant to start | `UD-IQ4_XS` (20.5 GB weights + 11.5 GB n-gram table) | Unsloth's pick for 24 GB. Fits on the GPU without expert offload, so reading speed stays high. `UD-Q4_K_XL` is §10, optional |
 | N-gram table | on CPU, read from SSD on demand: `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` | Required by the model card. Costs no VRAM; shows as reclaimable `buff/cache` |
 | Context, KV, slots, prompt cache, sampling | same as guide 04 | Fair comparison, and the model card's thinking-mode sampling is identical |
-| MTP | `--spec-type draft-mtp --spec-draft-n-max 2`, no `-md` | Head is inside the GGUF. Depth 2 is the card's pick, made with the original head. With the improved head (GGUF revision of 2026-12-09), the 4090 audit measured 3–4 as faster. §6 benchmarks off, 2, 3 and 4 |
+| MTP | `--spec-type draft-mtp --spec-draft-n-max 2`, no `-md` | Head is inside the GGUF. Depth 2 is the card's pick, made with the original head. With the improved head (GGUF revision of 2026-12-07), the 4090 audit measured 3–4 as faster. §6 benchmarks off, 2, 3 and 4 |
 | Alias | `qwen4-35b-a3b` | Clients must be able to tell which model they got |
 | Switching | `/etc/llama/active.env` symlink → `qwen.env` or `qwen4.env` | Both configs stay intact; switching and rollback are one line |
 
@@ -103,20 +103,20 @@ About 32 GB. Check space first (`df -h /srv`: the 1 TB drive has room for both m
 REPO=unsloth/Qwen4-35B-A3B-GGUF
 Q=UD-IQ4_XS
 D=/srv/llm/models/qwen4-$Q
-sudo -u llm mkdir -p $D && cd $D
+sudo -u llm mkdir -p $D        # your login user can't enter /srv/llm/models: use full paths, not cd
 
 # file list with checksums: two files, the weights (-00001-) and the n-gram table (-00002-)
 curl -fsSL https://huggingface.co/api/models/$REPO/tree/main/$Q \
   | jq -r '.[] | select(.type=="file") | "\(.lfs.oid)  \(.path | split("/") | last)"' | tee /tmp/qwen4.sha256
 
 for f in $(awk '{print $2}' /tmp/qwen4.sha256); do
-  sudo -u llm curl -fL -C - -o "$f" "https://huggingface.co/$REPO/resolve/main/$Q/$f"
+  sudo -u llm curl -fL -C - -o "$D/$f" "https://huggingface.co/$REPO/resolve/main/$Q/$f"
 done
-sha256sum -c /tmp/qwen4.sha256        # every line: OK
-ls -lh $D
+cd /tmp && sudo -u llm sh -c "cd $D && sha256sum -c /tmp/qwen4.sha256"   # every line: OK
+sudo ls -lh $D
 ```
 
-The download takes the latest revision. If you already have files from before **2026-12-09**, download them again: that revision ships an improved MTP head (draft acceptance at position 2 rises from ~0.79 to ~0.98). The repo's commit history on Hugging Face shows the date.
+The download takes the latest revision. If you already have files from before **2026-12-07** (commit "Official Qwen4 MTP update"), download them again: that revision ships an improved MTP head (draft acceptance at position 2 rises from ~0.79 to ~0.98). The repo's commit history on Hugging Face shows the date.
 
 Point llama.cpp at the `-00001-of-00002.gguf` file only; it loads the second part itself. Don't download the vision projector (`mmproj-*`); it isn't needed for coding.
 
@@ -176,7 +176,7 @@ sudo llm-bench | tee ~/bench-qwen4-iq4xs-mtp3.txt     # --spec-draft-n-max 3
 sudo llm-bench | tee ~/bench-qwen4-iq4xs-mtp4.txt     # --spec-draft-n-max 4
 ```
 
-Then the same run without MTP (comment out the `--spec-type` line, restart):
+Then the same run without MTP. Delete the `--spec-type` line (don't comment it out: inside the backslash-continued value a `#` line becomes an argument and the server fails with `invalid argument: #`), restart:
 
 ```bash
 sudo llm-bench | tee ~/bench-qwen4-iq4xs-nomtp.txt
@@ -246,6 +246,8 @@ Check from the Mac: `curl -s -H "Authorization: Bearer $KEY" http://192.168.100.
 
 After a few weeks without rollback, delete the 27B file (17.7 GB) and the old llama.cpp directories.
 
+**Result on this box (2026-12-10):** switched, with MTP depth 3. Numbers and task results: [notes/2026-12-10-qwen4-benchmark.md](notes/2026-12-10-qwen4-benchmark.md).
+
 ## 10. Optional: the higher-quality quant `UD-Q4_K_XL`
 
 24.7 GB of weights: it can't fit fully on the GPU, so it needs `--n-cpu-moe` > 0. It lowers the measured error (KLD 0.0375 vs 0.0532), but Unsloth's own accuracy score is no better (95.0% vs 95.2%). Try it only if `UD-IQ4_XS` passes and you want to see whether the slower reading is worth it. Repeat §4 with `Q=UD-Q4_K_XL`. Make a `qwen4-q4kxl.env` copy with the new `--model` path, and change the placement lines to these:
@@ -266,6 +268,7 @@ Expect much slower reading than IQ4_XS (~1,850 vs ~7,100 t/s at 120K in the audi
 
 ## Troubleshooting
 
+- **`invalid argument: #` and the service restarts in a loop:** a commented-out line inside `LLAMA_ARGS`. Delete the line instead.
 - **`unknown model architecture: 'qwen4'`:** the llama.cpp build is older than b12969 (`readlink /opt/llama.cpp/current`).
 - **`unknown argument: --load-mode` / `--lazy-mode` / `--spec-type`:** same cause, too old a build.
 - **Reading is very slow while writing is normal:** K and V cache types differ (check both are `q8_0`), or experts went to the CPU (`--n-cpu-moe`, start-up log). If neither, try `--cache-type-k f16 --cache-type-v f16` with `--ctx-size 65536` to rule out a q8_0 cache problem with the new model.

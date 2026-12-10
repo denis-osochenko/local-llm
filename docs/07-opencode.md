@@ -1,6 +1,6 @@
-# 07 — OpenCode (Mac) → Qwen 3.8 27B on the box
+# 07 — OpenCode (Mac) → Qwen4 35B-A3B on the box
 
-**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the Mac and can use only Qwen 3.8 27B on `192.168.100.15:8080`. Every other provider, including OpenCode's own free cloud models, is blocked. Like Pi (guide 06), it is a fully local agent you start yourself, separate from the Claude Code setup in guide 05.
+**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the Mac and can use only Qwen4 35B-A3B on `192.168.100.15:8080`. Every other provider, including OpenCode's own free cloud models, is blocked. Like Pi (guide 06), it is a fully local agent you start yourself, separate from the Claude Code setup in guide 05.
 
 **Starts from:** guide 04 finished, `curl http://192.168.100.15:8080/health` answers from the Mac, and you have the API key from guide 04, step 4.
 
@@ -46,7 +46,7 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
   "$schema": "https://opencode.ai/config.json",
 
   // Default model for new sessions: provider/model
-  "model": "ubuntu-server/qwen3.8-27b",
+  "model": "ubuntu-server/qwen4-35b-a3b",
 
   // Single slot on the box: don't write summaries in parallel with the session
   "compaction": {
@@ -79,9 +79,9 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
         "maxTokensField": "max_tokens"
       },
       "models": {
-        "qwen3.8-27b": {
-          "name": "Qwen 3.8 27B (ubuntu-server)",
-          "modelID": "qwen3.8-27b",
+        "qwen4-35b-a3b": {
+          "name": "Qwen4 35B-A3B (ubuntu-server)",
+          "modelID": "qwen4-35b-a3b",
           "capabilities": {
             "tools": true,
             "input": ["text"],
@@ -127,7 +127,7 @@ What each part does:
 | `apiKey: "{file:…}"` | Replaced with the file's contents when the config loads |
 | `headerTimeout: 600000` | The default 5-minute wait for the first response byte is too short for a cold, near-full 128K prompt. 10 minutes is generous |
 | `maxTokensField: "max_tokens"` | OpenCode otherwise sends `max_completion_tokens`. `max_tokens` is the field llama.cpp has always accepted |
-| `models` key and `modelID` | The key is the name inside OpenCode (`ubuntu-server/qwen3.8-27b`). `modelID` is what's sent to the server: the `--alias` from guide 04 |
+| `models` key and `modelID` | The key is the name inside OpenCode (`ubuntu-server/qwen4-35b-a3b`). `modelID` is what's sent to the server: the `--alias` from guide 04 |
 | `capabilities.input: ["text"]` | Guide 04 doesn't load the vision projector. Without this, OpenCode assumes the model takes images |
 | `reasoning.supported: true` | Tells OpenCode the model thinks. Thinking is on by default on the server, as guide 04 recommends |
 | `limit` | Without these, OpenCode assumes a 200K context and compacts far too late |
@@ -147,7 +147,7 @@ The top of the file also sets compaction, updates and permissions:
 Check that the config loads and the box answers:
 
 ```bash
-opencode run --model ubuntu-server/qwen3.8-27b "Reply with just: ok"
+opencode run --model ubuntu-server/qwen4-35b-a3b "Reply with just: ok"
 ```
 
 The `run` command should print `ok` (after the thinking, if shown). An error about JSON or an unknown field means a typo in the file.
@@ -180,7 +180,7 @@ cd ~/some/repo
 opencode
 ```
 
-The model shown should be **Qwen 3.8 27B (ubuntu-server)**. `/models` should list only that one model. If it lists others, the `policies` block didn't load: check the file for typos.
+The model shown should be **Qwen4 35B-A3B (ubuntu-server)**. `/models` should list only that one model. If it lists others, the `policies` block didn't load: check the file for typos.
 
 Ask something small, for example: *"List the files in this repo and explain what the main package does."*
 
@@ -211,7 +211,7 @@ opencode service restart       # the background server keeps the old version unt
 | Symptom | Likely cause / fix |
 |---|---|
 | `401` / unauthorized | The key file is wrong or empty. `wc -c ~/.config/ubuntu-server/api-key` should print `64`. A missing file is replaced with an empty string, not reported as an error |
-| `Model unavailable: ubuntu-server/qwen3.8-27b` | Typo in the `models` key, or the `provider.use` allow line doesn't say `ubuntu-server` |
+| `Model unavailable: ubuntu-server/qwen4-35b-a3b` | Typo in the `models` key, or the `provider.use` allow line doesn't say `ubuntu-server` |
 | `/models` shows cloud or free models | The `policies` block is missing or invalid. Invalid statements are dropped with a warning in the server log |
 | Connection refused / timeout | The box is off, the service is down (`ssh ubuntu-server systemctl status llama-server`), or the firewall (guide 04 §7) |
 | Requests time out on very long prompts | Raise `headerTimeout` further, or compact earlier (`buffer: "30%"`) |

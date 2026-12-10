@@ -4,6 +4,8 @@
 
 **Starts from:** guide 03 finished and `nvidia-smi` working.
 
+**Now superseded for the model:** the box serves Qwen4 35B-A3B since guide 04b (`/etc/llama/active.env` → `qwen4.env`). This guide still describes the base install (llama.cpp, service, firewall, API key) and the 27B config, which stays as the rollback (`qwen.env`).
+
 ## Chosen configuration, and why
 
 | Choice | Value | Why |
