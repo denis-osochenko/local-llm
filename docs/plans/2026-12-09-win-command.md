@@ -77,8 +77,7 @@ Tests (`WIN=scripts/box/win`, resolved relative to the test file):
 
 - [ ] **Step 2: Run — expect failures**
 
-Run: `/bin/bash scripts/tests/test_box_win.sh`
-Expected: `FAIL` lines (script missing), exit 1.
+Run: `/bin/bash scripts/tests/test_box_win.sh` Expected: `FAIL` lines (script missing), exit 1.
 
 - [ ] **Step 3: Implement `scripts/box/win`**
 
@@ -86,8 +85,7 @@ Order: parse options (`getopts nfh`) → root check (`id -u` ≠ 0 → `exec sud
 
 - [ ] **Step 4: Run — expect all pass**
 
-Run: `/bin/bash scripts/tests/test_box_win.sh`
-Expected: `15 passed, 0 failed`, exit 0.
+Run: `/bin/bash scripts/tests/test_box_win.sh` Expected: `15 passed, 0 failed`, exit 0.
 
 - [ ] **Step 5: Commit** (coordinator)
 
@@ -128,8 +126,7 @@ Run: `/bin/bash scripts/tests/test_mac_win.sh` → `FAIL` lines, exit 1.
 
 - [ ] **Step 4: Run — expect all pass**
 
-Run: `/bin/bash scripts/tests/test_mac_win.sh && /bin/bash scripts/tests/test_box_win.sh`
-Expected: `5 passed, 0 failed` then `15 passed, 0 failed`.
+Run: `/bin/bash scripts/tests/test_mac_win.sh && /bin/bash scripts/tests/test_box_win.sh` Expected: `5 passed, 0 failed` then `15 passed, 0 failed`.
 
 - [ ] **Step 5: Commit** (coordinator)
 

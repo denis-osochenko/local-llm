@@ -1,10 +1,6 @@
 # 04 — Inference server: llama.cpp + Qwen 3.8 27B
 
-**Result:** a `llama-server` background service on `192.168.100.15:8080`
-serving Qwen 3.8 27B with a **128K-token context**. It speaks the
-Anthropic Messages API (what Claude Code uses) as well as the OpenAI API.
-It handles one request at a time and queues the rest. Access requires an
-API key and is limited to your LAN.
+**Result:** a `llama-server` background service on `192.168.100.15:8080` serving Qwen 3.8 27B with a **128K-token context**. It speaks the Anthropic Messages API (what Claude Code uses) as well as the OpenAI API. It handles one request at a time and queues the rest. Access requires an API key and is limited to your LAN.
 
 **Starts from:** guide 03 finished and `nvidia-smi` working.
 
@@ -21,15 +17,9 @@ API key and is limited to your LAN.
 | MTP (speed-up drafting) | **off** | Doubles speed at short context, but fails to start or runs out of memory at 64K and above on 24 GB |
 | Vision projector | not loaded | Not needed for coding; saves about 0.9 GB |
 
-Expected, based on published 4090 measurements: about **21.3 GiB of video
-memory** in use, **~47 tokens/s** generation, and **~2,600–3,000 tokens/s**
-prompt processing. A fresh 20K-token Claude Code prompt therefore takes
-about 7–8 s before the first token. A conversation the prompt cache
-already holds starts much sooner, because only the new part is read.
+Expected, based on published 4090 measurements: about **21.3 GiB of video memory** in use, **~47 tokens/s** generation, and **~2,600–3,000 tokens/s** prompt processing. A fresh 20K-token Claude Code prompt therefore takes about 7–8 s before the first token. A conversation the prompt cache already holds starts much sooner, because only the new part is read.
 
-System RAM: up to 32 GiB for the prompt cache, plus a few GB for the
-process. `free -h` may also show up to ~18 GB of `buff/cache` from the
-model file. That memory is reclaimable, not in use.
+System RAM: up to 32 GiB for the prompt cache, plus a few GB for the process. `free -h` may also show up to ~18 GB of `buff/cache` from the model file. That memory is reclaimable, not in use.
 
 ---
 
@@ -48,8 +38,7 @@ Pick the build that matches the CUDA version `nvidia-smi` showed in guide 03:
 - `CUDA Version` **≥ 13.5** → use `cuda-13.5`
 - otherwise (≥ 12.8) → use `cuda-12.8`
 
-Pin a specific release number (`bNNNNN`). `b12676` is current as of
-2026-11-24. Newer releases are fine; see "Upgrading" below.
+Pin a specific release number (`bNNNNN`). `b12676` is current as of 2026-11-24. Newer releases are fine; see "Upgrading" below.
 
 ```bash
 TAG=b12676
@@ -82,8 +71,7 @@ sudo -u llm curl -fL -o Qwen3.8-27B-UD-Q4_K_XL.gguf \
   https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q4_K_XL.gguf
 ```
 
-The file is 17.7 GB. If the download is interrupted, add `-C -` to the
-command and rerun it to resume.
+The file is 17.7 GB. If the download is interrupted, add `-C -` to the command and rerun it to resume.
 
 Verify it against the checksum Hugging Face publishes:
 
@@ -125,9 +113,7 @@ LLAMA_ARGS=\
 EOF
 ```
 
-The sampling values are the model card's recommended settings for
-thinking mode, which is on by default. Keep thinking on for coding: the
-measurements showed reasoning mistakes with it off.
+The sampling values are the model card's recommended settings for thinking mode, which is on by default. Keep thinking on for coding: the measurements showed reasoning mistakes with it off.
 
 ## 6. systemd service
 
@@ -163,10 +149,7 @@ sudo systemctl enable --now llama-server
 journalctl -u llama-server -f       # watch it load; Ctrl-C to stop watching
 ```
 
-Loading takes about 10–30 s. Wait for a line like
-`server is listening on http://0.0.0.0:8080`. Also look for **no**
-warnings about a FlashAttention quant fallback or anything "slow". If you
-see one, the K/V cache types don't match.
+Loading takes about 10–30 s. Wait for a line like `server is listening on http://0.0.0.0:8080`. Also look for **no** warnings about a FlashAttention quant fallback or anything "slow". If you see one, the K/V cache types don't match.
 
 ```bash
 nvidia-smi --query-gpu=memory.used,memory.total --format=csv
@@ -200,8 +183,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://192.168.100.15:8080/v1/messages 
   -H "Authorization: Bearer wrong" -H "content-type: application/json" -d '{}'   # 401
 ```
 
-Check that queueing works. Fire two requests at once, and the second
-waits for the first:
+Check that queueing works. Fire two requests at once, and the second waits for the first:
 
 ```bash
 for i in 1 2; do
@@ -239,8 +221,7 @@ free -h      # "used" includes the prompt cache (up to 32 GiB); buff/cache is re
 
 ## Upgrading llama.cpp
 
-New releases come out several times a day. Upgrade on purpose, not
-automatically:
+New releases come out several times a day. Upgrade on purpose, not automatically:
 
 ```bash
 TAG=b12827; CUDA=12.8
@@ -262,8 +243,7 @@ rm /tmp/*llama-$TAG-*.tar.gz
 sudo systemctl restart llama-server
 ```
 
-**Rollback:** point `current` back at the previous `llama-bXXXXX`
-directory and restart. Remove old directories once you're happy.
+**Rollback:** point `current` back at the previous `llama-bXXXXX` directory and restart. Remove old directories once you're happy.
 
 ## Tuning knobs (edit `/etc/llama/qwen.env`, then `sudo systemctl restart llama-server`)
 
@@ -278,12 +258,7 @@ directory and restart. Remove old directories once you're happy.
 
 ## Troubleshooting
 
-- **`error while loading shared libraries: libcudart.so.13`:**
-  `LD_LIBRARY_PATH` is missing, or the cudart tarball wasn't extracted into
-  the same directory.
-- **`CUDA driver version is insufficient`:** you picked the CUDA 13.5 build
-  but the driver supports an older CUDA. Use the `cuda-12.8` build.
-- **Prompt processing is very slow while generation is normal:** the K and
-  V cache types don't match. Check `qwen.env`.
-- **`exceed_context_size_error` in the logs:** the client sent more than
-  128K tokens. Guide 05 configures Claude Code to compact earlier.
+- **`error while loading shared libraries: libcudart.so.13`:** `LD_LIBRARY_PATH` is missing, or the cudart tarball wasn't extracted into the same directory.
+- **`CUDA driver version is insufficient`:** you picked the CUDA 13.5 build but the driver supports an older CUDA. Use the `cuda-12.8` build.
+- **Prompt processing is very slow while generation is normal:** the K and V cache types don't match. Check `qwen.env`.
+- **`exceed_context_size_error` in the logs:** the client sent more than 128K tokens. Guide 05 configures Claude Code to compact earlier.

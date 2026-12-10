@@ -1,34 +1,16 @@
 # 07 — OpenCode (Mac) → Qwen 3.8 27B on the box
 
-**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the
-Mac and can use only Qwen 3.8 27B on `192.168.100.15:8080`. Every other
-provider, including OpenCode's own free cloud models, is blocked. Like Pi
-(guide 06), it is a fully local agent you start yourself, separate from
-the Claude Code setup in guide 05.
+**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the Mac and can use only Qwen 3.8 27B on `192.168.100.15:8080`. Every other provider, including OpenCode's own free cloud models, is blocked. Like Pi (guide 06), it is a fully local agent you start yourself, separate from the Claude Code setup in guide 05.
 
-**Starts from:** guide 04 finished, `curl http://192.168.100.15:8080/health`
-answers from the Mac, and you have the API key from guide 04, step 4.
+**Starts from:** guide 04 finished, `curl http://192.168.100.15:8080/health` answers from the Mac, and you have the API key from guide 04, step 4.
 
 ## What to know about OpenCode first
 
-- **This guide is for OpenCode 2** (2.4.2 as of 2026-11-28). Version 1
-  used a different config format (`provider`, `npm`, `options`). Examples
-  written for version 1 won't match what's below.
-- **It runs a background server.** The `opencode` command starts or
-  reuses one shared server for your user account. That server owns
-  sessions, config and tool execution. It reloads config files
-  automatically, but environment variables only reach it through
-  `opencode service set env`. That's why step 2 uses a key file.
-- **It allows almost everything by default.** Edits and shell commands
-  run without asking. Only reading `.env` files asks first. Step 3 adds a
-  few prompts back.
-- **It reads `~/.claude/CLAUDE.md` unless you give it its own file.**
-  Without `~/.config/opencode/AGENTS.md` it falls back to your Claude
-  Code global file. That file includes rtk notes that don't apply here,
-  so step 5 creates an OpenCode-specific one.
-- **One request at a time.** The box has one slot. OpenCode's own
-  sub-agents, session titles, and any Pi or Claude Code `local-agent`
-  jobs all share it, so their requests queue.
+- **This guide is for OpenCode 2** (2.4.2 as of 2026-11-28). Version 1 used a different config format (`provider`, `npm`, `options`). Examples written for version 1 won't match what's below.
+- **It runs a background server.** The `opencode` command starts or reuses one shared server for your user account. That server owns sessions, config and tool execution. It reloads config files automatically, but environment variables only reach it through `opencode service set env`. That's why step 2 uses a key file.
+- **It allows almost everything by default.** Edits and shell commands run without asking. Only reading `.env` files asks first. Step 3 adds a few prompts back.
+- **It reads `~/.claude/CLAUDE.md` unless you give it its own file.** Without `~/.config/opencode/AGENTS.md` it falls back to your Claude Code global file. That file includes rtk notes that don't apply here, so step 5 creates an OpenCode-specific one.
+- **One request at a time.** The box has one slot. OpenCode's own sub-agents, session titles, and any Pi or Claude Code `local-agent` jobs all share it, so their requests queue.
 
 ---
 
@@ -39,13 +21,11 @@ brew install anomalyco/tap/opencode-v2
 opencode --version          # 2.x
 ```
 
-Homebrew updates it with `brew upgrade`. Step 3 turns off OpenCode's own
-update prompts so the two don't overlap.
+Homebrew updates it with `brew upgrade`. Step 3 turns off OpenCode's own update prompts so the two don't overlap.
 
 ## 2. Save the API key
 
-OpenCode and Pi (guide 06) read the key from one file. Skip this step if
-you already did it in guide 06.
+OpenCode and Pi (guide 06) read the key from one file. Skip this step if you already did it in guide 06.
 
 ```bash
 mkdir -p ~/.config/ubuntu-server && chmod 700 ~/.config/ubuntu-server
@@ -55,10 +35,7 @@ chmod 600 ~/.config/ubuntu-server/api-key
 
 `printf '%s'` writes the key without a trailing newline.
 
-The config below reads the key with `{file:…}` instead of an environment
-variable. Environment variables would have to be set on OpenCode's
-background server separately (`opencode service set env`), which is easy
-to forget.
+The config below reads the key with `{file:…}` instead of an environment variable. Environment variables would have to be set on OpenCode's background server separately (`opencode service set env`), which is easy to forget.
 
 ## 3. Configure the provider
 
@@ -162,20 +139,10 @@ What each part does:
 
 The top of the file also sets compaction, updates and permissions:
 
-- **`background: false`.** By default OpenCode writes the compaction
-  summary ahead of time, alongside the session. With one slot on the box,
-  that summary request and your session's requests take turns. The
-  session then stalls while a long summary is generated, at a moment you
-  didn't choose. With `false`, the summary is written only when
-  compaction is due.
-- **`buffer: "25%"`.** Compaction starts at about 98K of the 128K. The
-  default 15% would start at about 111K, which leaves too little room
-  for a 32K answer.
-- **`permissions`.** OpenCode then asks before committing, pushing, or
-  touching files outside the project folder. Everything else still runs
-  without prompts. Remove rules you find noisy.
-- **`update: "disable"`.** Homebrew does the updating, so OpenCode
-  doesn't prompt to update itself as well.
+- **`background: false`.** By default OpenCode writes the compaction summary ahead of time, alongside the session. With one slot on the box, that summary request and your session's requests take turns. The session then stalls while a long summary is generated, at a moment you didn't choose. With `false`, the summary is written only when compaction is due.
+- **`buffer: "25%"`.** Compaction starts at about 98K of the 128K. The default 15% would start at about 111K, which leaves too little room for a 32K answer.
+- **`permissions`.** OpenCode then asks before committing, pushing, or touching files outside the project folder. Everything else still runs without prompts. Remove rules you find noisy.
+- **`update: "disable"`.** Homebrew does the updating, so OpenCode doesn't prompt to update itself as well.
 
 Check that the config loads and the box answers:
 
@@ -183,13 +150,11 @@ Check that the config loads and the box answers:
 opencode run --model ubuntu-server/qwen3.8-27b "Reply with just: ok"
 ```
 
-The `run` command should print `ok` (after the thinking, if shown). An
-error about JSON or an unknown field means a typo in the file.
+The `run` command should print `ok` (after the thinking, if shown). An error about JSON or an unknown field means a typo in the file.
 
 ## 5. Your global rules
 
-Create OpenCode's own global instructions file. Its presence also stops
-the fallback to `~/.claude/CLAUDE.md`:
+Create OpenCode's own global instructions file. Its presence also stops the fallback to `~/.claude/CLAUDE.md`:
 
 ```bash
 cat > ~/.config/opencode/AGENTS.md <<'EOF'
@@ -204,8 +169,7 @@ cat > ~/.config/opencode/AGENTS.md <<'EOF'
 EOF
 ```
 
-Edit it to taste. Project `AGENTS.md` files load on top of it. In a
-project that only has a `CLAUDE.md`, OpenCode reads that instead.
+Edit it to taste. Project `AGENTS.md` files load on top of it. In a project that only has a `CLAUDE.md`, OpenCode reads that instead.
 
 ## 6. First run
 
@@ -216,35 +180,24 @@ cd ~/some/repo
 opencode
 ```
 
-The model shown should be **Qwen 3.8 27B (ubuntu-server)**. `/models` should
-list only that one model. If it lists others, the `policies` block didn't
-load: check the file for typos.
+The model shown should be **Qwen 3.8 27B (ubuntu-server)**. `/models` should list only that one model. If it lists others, the `policies` block didn't load: check the file for typos.
 
-Ask something small, for example: *"List the files in this repo and
-explain what the main package does."*
+Ask something small, for example: *"List the files in this repo and explain what the main package does."*
 
 What to expect:
 
-- **First answer:** about 10 s before text appears. OpenCode's system
-  prompt and tool definitions are larger than Pi's.
-- **Later turns:** a few seconds each, thanks to the server's prompt
-  cache.
+- **First answer:** about 10 s before text appears. OpenCode's system prompt and tool definitions are larger than Pi's.
+- **Later turns:** a few seconds each, thanks to the server's prompt cache.
 - **Generation speed:** about 47 tokens/s. Thinking appears first.
-- OpenCode's hidden `title` agent names each new session with a short
-  extra request to the same model. It takes its turn in the queue.
+- OpenCode's hidden `title` agent names each new session with a short extra request to the same model. It takes its turn in the queue.
 
-Then a test with tools: *"Add a function that reverses a string, with a
-table-driven test, and run the test."* Check `git diff` afterwards.
+Then a test with tools: *"Add a function that reverses a string, with a table-driven test, and run the test."* Check `git diff` afterwards.
 
-Besides the default **build** agent, OpenCode ships a **plan** agent
-that can read and think but not edit files. Use it to have Qwen propose
-an approach before letting **build** change anything.
+Besides the default **build** agent, OpenCode ships a **plan** agent that can read and think but not edit files. Use it to have Qwen propose an approach before letting **build** change anything.
 
 ## 7. The box is offline (evenings)
 
-Requests fail with a connection error after a few retries. The policy
-blocks every other provider, so OpenCode won't silently switch to a cloud
-model. Start a new session or resend once Ubuntu is back.
+Requests fail with a connection error after a few retries. The policy blocks every other provider, so OpenCode won't silently switch to a cloud model. Start a new session or resend once Ubuntu is back.
 
 ## Upgrading
 
