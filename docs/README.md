@@ -1,14 +1,47 @@
 # Local LLM box — setup guides
 
-Goal: an RTX 4090 PC dual-booting Windows (Samsung 990 Pro, M.2) and Ubuntu Server
-(Samsung 9100 Pro 1 TB, PCIe 5.0 slot M2_1). Ubuntu serves a local model (Qwen 3.8 27B) on the LAN. On
-the Mac, Claude Code runs on Anthropic models and hands simple, isolated
-tasks to sub-agents that use the local model.
+> **Disclaimer.** These guides are written for **my** hardware, network and workflow: exact parts, versions, IP addresses, paths and trade-offs. They are not a general recipe. If you want to build something similar, give the guides to an AI assistant together with your own hardware, operating systems, network and goals, and ask it to adapt each step. Check every command before you run it.
 
-Boot strategy: **two completely separate drives, no shared bootloader.**
-Each drive has its own EFI partition. Ubuntu is the default boot entry in
-the UEFI; press **F11** at power-on to choose Windows, or run `win` (guide 02 §8) to reboot into Windows once
-from the Mac. No GRUB menu is used to pick between operating systems.
+## Why
+
+- **Cheaper Claude Code.** I work in Claude Code on Anthropic models all day. Many sub-tasks are small and self-contained: write tests for a given file, implement an isolated piece with a clear interface, do a mechanical rename. A local model can do those for free, while the main agent on Anthropic models plans, delegates and reviews every result.
+- **Hardware I already own.** My gaming PC has an RTX 4090 that sits idle during the day. Running the model on it costs nothing extra.
+- **Windows stays.** I still play games on that PC in the evenings, with Secure Boot on for anti-cheat. So the PC dual-boots: Ubuntu by default, Windows when I want it. While it runs Windows, the local model is offline, and that's fine.
+
+## Hardware
+
+| Part | Model | Role |
+|---|---|---|
+| Motherboard | ASRock X670E Pro RS | |
+| CPU | AMD Ryzen 7 7800X3D | |
+| RAM | 64 GB | Up to half of it holds llama-server's prompt cache |
+| GPU | NVIDIA RTX 4090, 24 GB | Runs the model |
+| Ubuntu drive | Samsung 9100 Pro 1 TB, PCIe 5.0 slot M2_1 | Ubuntu Server 26.04.1 LTS |
+| Windows drive | Samsung 990 Pro, M.2 | Windows (games) |
+| Laptop | MacBook Pro, M1 Max, 64 GB, macOS 27 | Where I work: Claude Code, Pi, OpenCode |
+| Network | Wired LAN `192.168.100.0/24` | The box has a fixed address, `192.168.100.15` |
+
+## How
+
+```
+Mac (MacBook Pro)                                  Box (Ubuntu Server, RTX 4090)
+
+Claude Code ── main agent on Anthropic models
+   └─ localagents MCP ── HTTP on the LAN + key ──▶ llama-server :8080
+Pi, OpenCode ────────── HTTP on the LAN + key ──▶   Qwen 3.8 27B (4-bit), 128K context
+win ─────────────────── SSH ───────────────────▶ reboot into Windows once
+```
+
+- **Boot:** two completely separate drives, no shared bootloader. Each drive has its own EFI partition. Ubuntu is the default boot entry in the UEFI; press **F11** at power-on to choose Windows, or run `win` (guide 02 §8) to reboot into Windows once from the Mac. No GRUB menu is used to pick between operating systems.
+- **Driver:** Canonical's signed NVIDIA modules, so Secure Boot stays on for Windows games.
+- **Model server:** llama.cpp's pre-built CUDA release. One request at a time; extra requests wait in a queue. It speaks both the Anthropic and the OpenAI API, requires an API key, and the firewall allows it from the LAN only.
+- **Model:** Qwen 3.8 27B, 4-bit (Unsloth `UD-Q4_K_XL`), 128K-token context, which fits in the 4090's 24 GB. Measured: about 48 tokens/s writing, about 2,900 tokens/s reading a prompt.
+- **Claude Code delegation:** the main agent hands tasks to local sub-agents through the localagents MCP server, not through a routing proxy. Claude Code's proxy slot (`ANTHROPIC_BASE_URL`) is already taken by RTK, which cuts token use and works with both Anthropic models and Qwen out of the box.
+- **Other clients:** Pi and OpenCode run on the Mac against the local model only.
+
+## Guides
+
+Follow them in order.
 
 | # | Guide | Status |
 |---|-------|--------|
@@ -19,3 +52,5 @@ from the Mac. No GRUB menu is used to pick between operating systems.
 | 05 | [Claude Code (Mac) → local sub-agents via localagents](05-claude-code-local-subagents.md) | ready |
 | 06 | [Pi (Mac) → local model, standalone](06-pi.md) | ready |
 | 07 | [OpenCode (Mac) → local model, standalone](07-opencode.md) | ready |
+
+Scripts: `scripts/box/win` and `scripts/mac/win` (the `win` command from guide 02), with tests in `scripts/tests/`.
