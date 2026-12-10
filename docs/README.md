@@ -49,6 +49,7 @@ Follow them in order.
 | 02 | [Base system: fixed IP, SSH, firewall, updates](02-base-system.md) | ready |
 | 03 | [NVIDIA driver (Secure Boot on)](03-nvidia-driver.md) | ready |
 | 04 | [Inference server: llama.cpp + Qwen 3.8 27B, 128K](04-inference-server.md) | ready |
+| 04b | [Optional: try Qwen4 35B-A3B, benchmark against the 27B, switch or roll back](04b-qwen4-35b-a3b.md) | ready |
 | 05 | [Claude Code (Mac) → local sub-agents via localagents](05-claude-code-local-subagents.md) | ready |
 | 06 | [Pi (Mac) → local model, standalone](06-pi.md) | ready |
 | 07 | [OpenCode (Mac) → local model, standalone](07-opencode.md) | ready |
