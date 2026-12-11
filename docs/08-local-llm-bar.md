@@ -24,7 +24,7 @@ These are the steps I ran on 2026-12-11:
 sudo apt install golang-go build-essential
 
 # from the Mac: copy the source to the box
-rsync -a --delete --exclude .git ~/Archive/Pet/local-llm-bar/ ubuntu-server:src/local-llm-bar/
+rsync -a --delete --exclude .git --exclude .claude --exclude .superpowers ~/Archive/Pet/local-llm-bar/ ubuntu-server:src/local-llm-bar/
 
 # on the box: build and install
 cd ~/src/local-llm-bar
