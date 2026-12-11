@@ -53,5 +53,6 @@ Follow them in order.
 | 05 | [Claude Code (Mac) → local sub-agents via localagents](05-claude-code-local-subagents.md) | ready |
 | 06 | [Pi (Mac) → local model, standalone](06-pi.md) | ready |
 | 07 | [OpenCode (Mac) → local model, standalone](07-opencode.md) | ready |
+| 08 | [local-llm-bar: GPU + llama-server monitor in the menu bar](08-local-llm-bar.md) | done 2026-12-11 |
 
 Scripts: `scripts/box/win` and `scripts/mac/win` (the `win` command from guide 02), with tests in `scripts/tests/`.
