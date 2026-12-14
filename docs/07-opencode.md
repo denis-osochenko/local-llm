@@ -89,7 +89,7 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
             "reasoning": { "supported": true }
           },
           "limit": {
-            "context": 131072,
+            "context": 163840,
             "output": 32768
           },
           "cost": { "input": 0, "output": 0 },
@@ -125,7 +125,7 @@ What each part does:
 | `package: …/openai-compatible` | llama-server speaks the OpenAI chat API. OpenCode has built-in discovery for Ollama, LM Studio and vLLM, but not llama.cpp, so the model is listed explicitly |
 | `baseURL` ends in `/v1` | Where llama-server's OpenAI-compatible API lives |
 | `apiKey: "{file:…}"` | Replaced with the file's contents when the config loads |
-| `headerTimeout: 600000` | The default 5-minute wait for the first response byte is too short for a cold, near-full 128K prompt. 10 minutes is generous |
+| `headerTimeout: 600000` | The default 5-minute wait for the first response byte is too short for a cold, near-full 160K prompt. 10 minutes is generous |
 | `maxTokensField: "max_tokens"` | OpenCode otherwise sends `max_completion_tokens`. `max_tokens` is the field llama.cpp has always accepted |
 | `models` key and `modelID` | The key is the name inside OpenCode (`ubuntu-server/qwen4-35b-a3b`). `modelID` is what's sent to the server: the `--alias` from guide 04 |
 | `capabilities.input: ["text"]` | Guide 04 doesn't load the vision projector. Without this, OpenCode assumes the model takes images |
@@ -140,7 +140,7 @@ What each part does:
 The top of the file also sets compaction, updates and permissions:
 
 - **`background: false`.** By default OpenCode writes the compaction summary ahead of time, alongside the session. With one slot on the box, that summary request and your session's requests take turns. The session then stalls while a long summary is generated, at a moment you didn't choose. With `false`, the summary is written only when compaction is due.
-- **`buffer: "25%"`.** Compaction starts at about 98K of the 128K. The default 15% would start at about 111K, which leaves too little room for a 32K answer.
+- **`buffer: "25%"`.** Compaction starts at about 123K of the 160K. The default 15% would start at about 139K, which leaves too little room for a 32K answer.
 - **`permissions`.** OpenCode then asks before committing, pushing, or touching files outside the project folder. Everything else still runs without prompts. Remove rules you find noisy.
 - **`update: "disable"`.** Homebrew does the updating, so OpenCode doesn't prompt to update itself as well.
 

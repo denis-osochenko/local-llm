@@ -134,7 +134,7 @@ LLAMA_ARGS=\
  --n-gpu-layers 99 \
  --n-cpu-moe 0 \
  --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU \
- --ctx-size 131072 \
+ --ctx-size 163840 \
  --parallel 1 \
  --cache-ram 32768 \
  --flash-attn on \
@@ -151,14 +151,16 @@ journalctl -u llama-server -f        # wait for "server is listening"; Ctrl-C
 nvidia-smi --query-gpu=memory.used,memory.total --format=csv
 ```
 
+**Context: 160K.** Started at 128K (`131072`); raised to `163840` on 2026-12-14 after a sweep: 160K peaks at 23.5 GB of 24.56 with no speed loss, 176K passes with only 0.7 GB spare, 192K crashes out of memory on the first request. Details: [notes/2026-12-14-parallel-slots.md](notes/2026-12-14-parallel-slots.md).
+
 **Fit check.** Run the largest prompt once. Memory peaks at full context, not at start:
 
 ```bash
-sudo llm-bench 120000
-nvidia-smi --query-gpu=memory.used --format=csv     # want ≤ ~23 GiB
+sudo llm-bench 170000                               # ~148K-token prompt
+nvidia-smi --query-gpu=memory.used --format=csv     # want ≤ ~23.6 GiB
 ```
 
-If it fails to start, runs out of memory, or the 120K run crashes, try these in order, restarting after each change:
+If it fails to start, runs out of memory, or the large run crashes, try these in order, restarting after each change:
 
 1. Drop MTP: remove the `--spec-type` line (§6 shows what that costs).
 2. `--n-cpu-moe 2`, then 4, 6… This moves the experts of that many layers to system RAM. Each step frees VRAM but slows reading. Use the smallest value that passes.

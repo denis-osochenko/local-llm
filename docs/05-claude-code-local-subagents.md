@@ -15,7 +15,7 @@ localagents (MCP server, on the Mac)
       │ starts a headless `claude` job in your repo (or a git worktree)
       │ with its own env: ANTHROPIC_BASE_URL → localagents' shim → the box
       ▼
-llama-server on 192.168.100.15:8080 (Qwen4 35B-A3B, 128K, one request at a time + queue)
+llama-server on 192.168.100.15:8080 (Qwen4 35B-A3B, 160K, one request at a time + queue)
 ```
 
 The tool is [localagents](https://github.com/ccebelenski/localagents) (MIT). These parts of it matter for your setup. All were checked in its source at commit `e31b559` (2026-11-18):
@@ -24,7 +24,7 @@ The tool is [localagents](https://github.com/ccebelenski/localagents) (MIT). The
 - **It fixes the Claude Code ↔ Qwen rough edges for you:**
   - It sets `CLAUDE_CODE_ATTRIBUTION_HEADER=0` per job, so the server's prompt cache keeps working.
   - It folds Claude Code's mid-conversation system messages into the prompt. Without that, Qwen's chat template rejects the request with *"System message must be at the beginning"*.
-  - It tells the job the model's real context window (128K, read from the server), so Claude Code compacts in time instead of dying on `exceed_context_size_error`.
+  - It tells the job the model's real context window (160K, read from the server), so Claude Code compacts in time instead of dying on `exceed_context_size_error`.
 - **Queueing:** it reads the server's slot count (`/slots`) and queues jobs itself. With one slot, a second job waits its turn.
 - **Isolation:** each job can run in its own **git worktree** (`isolation: worktree`). Its changes come back as a diff for the main session to review.
 - **Box offline:** `list_models` shows the endpoint as down, and `run_agent` returns `model_unavailable` instead of hanging.
@@ -59,7 +59,7 @@ export ubuntu_server_key='<api key from guide 04>'
 localagents check --url http://192.168.100.15:8080 --api-key "$ubuntu_server_key"
 ```
 
-It should identify **llama.cpp**, the model, and a **131072** window, and print a suggested `models.yaml` entry. If it lists missing launch flags, add them to `/etc/llama/qwen.env` on the box (guide 04 already includes `--metrics`, which localagents needs).
+It should identify **llama.cpp**, the model, and a **163840** window, and print a suggested `models.yaml` entry. If it lists missing launch flags, add them to `/etc/llama/qwen.env` on the box (guide 04 already includes `--metrics`, which localagents needs).
 
 ## 4. Configuration file
 
@@ -192,7 +192,7 @@ Ask for another local task. Claude should see `ubuntu-server` down in `list_mode
 
 - `localagents` serves a monitor page at **http://127.0.0.1:8765** (localhost only, no login): running jobs, queue, tokens, compactions.
 - Optional status line: add its two lines to your status line script, as `INSTALL.md` §4a.4 in the checkout describes.
-- **Compactions** on a job mean the task outgrew 128K. Split the task into smaller briefs rather than raising the context.
+- **Compactions** on a job mean the task outgrew 160K. Split the task into smaller briefs rather than raising the context.
 
 ## 9. Optional, experimental: rtk delegation tasks → the box
 

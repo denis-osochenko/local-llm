@@ -28,14 +28,14 @@ Mac (MacBook Pro)                                  Box (Ubuntu Server, RTX 4090)
 
 Claude Code ── main agent on Anthropic models
    └─ localagents MCP ── HTTP on the LAN + key ──▶ llama-server :8080
-Pi, OpenCode ────────── HTTP on the LAN + key ──▶   Qwen4 35B-A3B (4-bit), 128K context
+Pi, OpenCode ────────── HTTP on the LAN + key ──▶   Qwen4 35B-A3B (4-bit), 160K context
 win ─────────────────── SSH ───────────────────▶ reboot into Windows once
 ```
 
 - **Boot:** two completely separate drives, no shared bootloader. Each drive has its own EFI partition. Ubuntu is the default boot entry in the UEFI; press **F11** at power-on to choose Windows, or run `win` (guide 02 §8) to reboot into Windows once from the Mac. No GRUB menu is used to pick between operating systems.
 - **Driver:** Canonical's signed NVIDIA modules, so Secure Boot stays on for Windows games.
 - **Model server:** llama.cpp's pre-built CUDA release. One request at a time; extra requests wait in a queue. It speaks both the Anthropic and the OpenAI API, requires an API key, and the firewall allows it from the LAN only.
-- **Model:** Qwen4 35B-A3B (MoE, 3B active), 4-bit (Unsloth `UD-IQ4_XS`), 128K-token context, MTP drafting at depth 3, all on the 4090's 24 GB. Measured: about 180–270 tokens/s writing, about 7,000–8,000 tokens/s reading a prompt. Replaced Qwen 3.8 27B on 2026-12-10 after guide 04b's benchmark (27B kept on disk for rollback).
+- **Model:** Qwen4 35B-A3B (MoE, 3B active), 4-bit (Unsloth `UD-IQ4_XS`), 160K-token context (raised from 128K on 2026-12-14, see [notes](notes/2026-12-14-parallel-slots.md)), MTP drafting at depth 3, all on the 4090's 24 GB. Measured: about 180–270 tokens/s writing, about 7,000–8,000 tokens/s reading a prompt. Replaced Qwen 3.8 27B on 2026-12-10 after guide 04b's benchmark (27B kept on disk for rollback).
 - **Claude Code delegation:** the main agent hands tasks to local sub-agents through the localagents MCP server, not through a routing proxy. Claude Code's proxy slot (`ANTHROPIC_BASE_URL`) is already taken by RTK, which cuts token use and works with both Anthropic models and Qwen out of the box.
 - **Other clients:** Pi and OpenCode run on the Mac against the local model only.
 
