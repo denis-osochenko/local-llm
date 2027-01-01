@@ -24,7 +24,7 @@ These are the steps I ran on 2026-12-11:
 sudo apt install golang-go build-essential
 
 # from the Mac: copy the source to the box
-rsync -a --delete --exclude .git --exclude .claude --exclude .superpowers ~/Archive/Pet/local-llm-bar/ ubuntu-server:src/local-llm-bar/
+rsync -a --delete --exclude .git --exclude .claude --exclude .superpowers ~/Pet/local-llm-bar/ ubuntu-server:src/local-llm-bar/
 
 # on the box: build and install
 cd ~/src/local-llm-bar
@@ -59,7 +59,7 @@ journalctl -u local-llm-bar -n 5     # shows "starting" and "llama-server availa
 ```bash
 brew install --cask swiftbar   # already installed: SwiftBar 2.1.1
 mkdir -p ~/Library/Application\ Support/SwiftBar/Plugins
-sed 's/\[BOX=192.168.1.10:8090\]/[BOX=192.168.100.15:8090]/' ~/Archive/Pet/local-llm-bar/swiftbar/local-llm-bar.2s.sh > ~/Library/Application\ Support/SwiftBar/Plugins/local-llm-bar.2s.sh
+sed 's/\[BOX=192.168.1.10:8090\]/[BOX=192.168.100.15:8090]/' ~/Pet/local-llm-bar/swiftbar/local-llm-bar.2s.sh > ~/Library/Application\ Support/SwiftBar/Plugins/local-llm-bar.2s.sh
 chmod +x ~/Library/Application\ Support/SwiftBar/Plugins/local-llm-bar.2s.sh
 defaults write com.ameba.SwiftBar PluginDirectory -string "$HOME/Library/Application Support/SwiftBar/Plugins"
 # hide SwiftBar's own icon, or "box off" still leaves an icon
