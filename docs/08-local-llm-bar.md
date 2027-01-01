@@ -11,7 +11,7 @@
 - **Click → popover:** four charts of the last hour (tokens/s, temperature, power, fans), with 5m / 15m / 1h views.
 - One popover note: while the popover is open, the menu bar numbers freeze. The charts keep updating live. SwiftBar redraws an open popover whenever the plugin output changes, so the numbers would jump around. They unfreeze about 5 s after you close it.
 
-The source lives at `~/Archive/Pet/local-llm-bar` on the Mac. The repo isn't public yet; it will be `github.com/denis-osochenko/local-llm-bar`. Until it is public, deploy from a clone with `go build`.
+The source is public: [github.com/denis-osochenko/local-llm-bar](https://github.com/denis-osochenko/local-llm-bar). The commands below copy my local clone to the box and build it there with `go build`.
 
 **Why not llama-server's `/metrics`?** That endpoint resets its gauges for other readers, e.g. the localagents MCP server (guide 05). So local-llm-bar never calls `/metrics`. It reads `/slots` and `/v1/models` with the API key.
 
