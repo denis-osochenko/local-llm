@@ -29,15 +29,16 @@ Mac (MacBook Pro)                                  Box (Ubuntu Server, RTX 4090)
 
 Claude Code ── main agent on Anthropic models
    └─ localagents MCP ── HTTP on the LAN + key ──▶ llama-server :8080
-Pi, OpenCode ────────── HTTP on the LAN + key ──▶   Qwen4 35B-A3B (4-bit), 160K context
+Pi, OpenCode ────────── HTTP on the LAN + key ──▶   Muse Glimmer 1.5 30B (4-bit), 2 × 256K context
 win ─────────────────── SSH ───────────────────▶ reboot into Windows once
 ```
 
 - **Boot:** two completely separate drives, no shared bootloader. Each drive has its own EFI partition. Ubuntu is the default boot entry in the UEFI; press **F11** at power-on to choose Windows, or run `win` (guide 02 §8) to reboot into Windows once from the Mac. No GRUB menu is used to pick between operating systems.
 - **Driver:** Canonical's signed NVIDIA modules, so Secure Boot stays on for Windows games.
-- **Model server:** llama.cpp's pre-built CUDA release. One request at a time; extra requests wait in a queue. It speaks both the Anthropic and the OpenAI API, requires an API key, and the firewall allows it from the LAN only.
-- **Model:** Qwen4 35B-A3B (MoE, 3B active), 4-bit (Unsloth `UD-IQ4_XS`), 160K-token context (raised from 128K on 2026-12-14, see [notes](notes/2026-12-14-parallel-slots.md)), MTP drafting at depth 3, all on the 4090's 24 GB. Measured: about 180–270 tokens/s writing, about 7,000–8,000 tokens/s reading a prompt. Replaced Qwen 3.8 27B on 2026-12-10 after guide 04b's benchmark (27B kept on disk for rollback).
-- **Claude Code delegation:** the main agent hands tasks to local sub-agents through the localagents MCP server, not through a routing proxy. Claude Code's proxy slot (`ANTHROPIC_BASE_URL`) is already taken by RTK, which cuts token use and works with both Anthropic models and Qwen out of the box.
+- **Model server:** llama.cpp's pre-built CUDA release. Two requests at a time; extra requests wait in a queue. It speaks both the Anthropic and the OpenAI API, requires an API key, and the firewall allows it from the LAN only.
+- **Model:** Muse Glimmer 1.5 30B (dense), 4-bit (Unsloth `UD-Q4_K_XL`), two slots with a 256K-token context each, DFlash drafting at depth 7, all on the 4090 (21.5 GB of 24 GB used). Measured: about 140–190 tokens/s writing in real jobs, about 2,800–3,500 tokens/s reading a prompt. Replaced Qwen4 35B-A3B on 2027-01-01 after guide 04c's [benchmark](notes/2027-01-01-muse-glimmer-benchmark.md) (Qwen4 and Qwen 3.8 27B kept on disk for rollback).
+- **GPU check:** llama-server starts only if it can use the GPU. Otherwise it would run on the CPU and still report healthy.
+- **Claude Code delegation:** the main agent hands tasks to local sub-agents through the localagents MCP server, not through a routing proxy. Claude Code's proxy slot (`ANTHROPIC_BASE_URL`) is already taken by RTK, which cuts token use and works with both Anthropic models and the local model out of the box.
 - **Other clients:** Pi and OpenCode run on the Mac against the local model only.
 
 ## Guides
@@ -49,11 +50,12 @@ Follow them in order.
 | 01 | [Install Ubuntu Server](01-install-ubuntu-server.md) | ready |
 | 02 | [Base system: fixed IP, SSH, firewall, updates](02-base-system.md) | ready |
 | 03 | [NVIDIA driver (Secure Boot on)](03-nvidia-driver.md) | ready |
-| 04 | [Inference server: llama.cpp + Qwen 3.8 27B, 128K](04-inference-server.md) | ready (base install; model now replaced by 04b) |
-| 04b | [Switch to Qwen4 35B-A3B, benchmarked against the 27B](04b-qwen4-35b-a3b.md) | done 2026-12-10 |
+| 04 | [Inference server: llama.cpp + Qwen 3.8 27B, 128K](04-inference-server.md) | ready (base install; model now replaced by 04c) |
+| 04b | [Switch to Qwen4 35B-A3B, benchmarked against the 27B](04b-qwen4-35b-a3b.md) | done 2026-12-10 (now the rollback) |
+| 04c | [Switch to Muse Glimmer 1.5 30B, benchmarked against Qwen4](04c-muse-glimmer-1.5.md) | done 2027-01-01 |
 | 05 | [Claude Code (Mac) → local sub-agents via localagents](05-claude-code-local-subagents.md) | ready |
 | 06 | [Pi (Mac) → local model, standalone](06-pi.md) | ready |
 | 07 | [OpenCode (Mac) → local model, standalone](07-opencode.md) | ready |
 | 08 | [local-llm-bar: GPU + llama-server monitor in the menu bar](08-local-llm-bar.md) | done 2026-12-11 |
 
-Scripts: `scripts/box/win` and `scripts/mac/win` (the `win` command from guide 02), with tests in `scripts/tests/`.
+Scripts: `scripts/box/win` and `scripts/mac/win` (the `win` command from guide 02) and `scripts/box/require-gpu` (the GPU check from guide 04 §6), with tests in `scripts/tests/`.

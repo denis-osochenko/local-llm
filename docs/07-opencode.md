@@ -1,6 +1,6 @@
-# 07 — OpenCode (Mac) → Qwen4 35B-A3B on the box
+# 07 — OpenCode (Mac) → Muse Glimmer 1.5 30B on the box
 
-**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the Mac and can use only Qwen4 35B-A3B on `192.168.100.15:8080`. Every other provider, including OpenCode's own free cloud models, is blocked. Like Pi (guide 06), it is a fully local agent you start yourself, separate from the Claude Code setup in guide 05.
+**Result:** [OpenCode](https://opencode.ai) 2 runs in a terminal on the Mac and can use only Muse Glimmer 1.5 30B on `192.168.100.15:8080`. Every other provider, including OpenCode's own free cloud models, is blocked. Like Pi (guide 06), it is a fully local agent you start yourself, separate from the Claude Code setup in guide 05.
 
 **Starts from:** guide 04 finished, `curl http://192.168.100.15:8080/health` answers from the Mac, and you have the API key from guide 04, step 4.
 
@@ -10,7 +10,7 @@
 - **It runs a background server.** The `opencode` command starts or reuses one shared server for your user account. That server owns sessions, config and tool execution. It reloads config files automatically, but environment variables only reach it through `opencode service set env`. That's why step 2 uses a key file.
 - **It allows almost everything by default.** Edits and shell commands run without asking. Only reading `.env` files asks first. Step 3 adds a few prompts back.
 - **It reads `~/.claude/CLAUDE.md` unless you give it its own file.** Without `~/.config/opencode/AGENTS.md` it falls back to your Claude Code global file. That file includes rtk notes that don't apply here, so step 5 creates an OpenCode-specific one.
-- **One request at a time.** The box has one slot. OpenCode's own sub-agents, session titles, and any Pi or Claude Code `local-agent` jobs all share it, so their requests queue.
+- **Two requests at a time.** The box has two slots. OpenCode's own sub-agents, session titles, and any Pi or Claude Code `local-agent` jobs all share them, so further requests queue.
 
 ---
 
@@ -46,9 +46,9 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
   "$schema": "https://opencode.ai/config.json",
 
   // Default model for new sessions: provider/model
-  "model": "ubuntu-server/qwen4-35b-a3b",
+  "model": "ubuntu-server/muse-glimmer-1.5-30b",
 
-  // Single slot on the box: don't write summaries in parallel with the session
+  // Two shared slots on the box: don't write summaries in parallel with the session
   "compaction": {
     "auto": true,
     "background": false,
@@ -79,9 +79,9 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
         "maxTokensField": "max_tokens"
       },
       "models": {
-        "qwen4-35b-a3b": {
-          "name": "Qwen4 35B-A3B (ubuntu-server)",
-          "modelID": "qwen4-35b-a3b",
+        "muse-glimmer-1.5-30b": {
+          "name": "Muse Glimmer 1.5 30B (ubuntu-server)",
+          "modelID": "muse-glimmer-1.5-30b",
           "capabilities": {
             "tools": true,
             "input": ["text"],
@@ -89,7 +89,7 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
             "reasoning": { "supported": true }
           },
           "limit": {
-            "context": 163840,
+            "context": 262144,
             "output": 32768
           },
           "cost": { "input": 0, "output": 0 },
@@ -99,7 +99,7 @@ cat > ~/.config/opencode/opencode.jsonc <<'EOF'
           "body": {
             "temperature": 1.0,
             "top_p": 0.95,
-            "top_k": 20,
+            "top_k": 64,
             "min_p": 0.0
           }
         }
@@ -125,9 +125,9 @@ What each part does:
 | `package: …/openai-compatible` | llama-server speaks the OpenAI chat API. OpenCode has built-in discovery for Ollama, LM Studio and vLLM, but not llama.cpp, so the model is listed explicitly |
 | `baseURL` ends in `/v1` | Where llama-server's OpenAI-compatible API lives |
 | `apiKey: "{file:…}"` | Replaced with the file's contents when the config loads |
-| `headerTimeout: 600000` | The default 5-minute wait for the first response byte is too short for a cold, near-full 160K prompt. 10 minutes is generous |
+| `headerTimeout: 600000` | The default 5-minute wait for the first response byte is too short for a cold, near-full 256K prompt. 10 minutes is generous |
 | `maxTokensField: "max_tokens"` | OpenCode otherwise sends `max_completion_tokens`. `max_tokens` is the field llama.cpp has always accepted |
-| `models` key and `modelID` | The key is the name inside OpenCode (`ubuntu-server/qwen4-35b-a3b`). `modelID` is what's sent to the server: the `--alias` from guide 04 |
+| `models` key and `modelID` | The key is the name inside OpenCode (`ubuntu-server/muse-glimmer-1.5-30b`). `modelID` is what's sent to the server: the `--alias` from guide 04c |
 | `capabilities.input: ["text"]` | Guide 04 doesn't load the vision projector. Without this, OpenCode assumes the model takes images |
 | `reasoning.supported: true` | Tells OpenCode the model thinks. Thinking is on by default on the server, as guide 04 recommends |
 | `limit` | Without these, OpenCode assumes a 200K context and compacts far too late |
@@ -139,15 +139,15 @@ What each part does:
 
 The top of the file also sets compaction, updates and permissions:
 
-- **`background: false`.** By default OpenCode writes the compaction summary ahead of time, alongside the session. With one slot on the box, that summary request and your session's requests take turns. The session then stalls while a long summary is generated, at a moment you didn't choose. With `false`, the summary is written only when compaction is due.
-- **`buffer: "25%"`.** Compaction starts at about 123K of the 160K. The default 15% would start at about 139K, which leaves too little room for a 32K answer.
+- **`background: false`.** By default OpenCode writes the compaction summary ahead of time, alongside the session. That summary request takes the second slot, or waits if a `local-agent` job holds it, and slows your session down while a long summary is generated, at a moment you didn't choose. With `false`, the summary is written only when compaction is due.
+- **`buffer: "25%"`.** Compaction starts at about 197K of the 256K. The default 15% would start at about 223K, which leaves little more than a 32K answer needs.
 - **`permissions`.** OpenCode then asks before committing, pushing, or touching files outside the project folder. Everything else still runs without prompts. Remove rules you find noisy.
 - **`update: "disable"`.** Homebrew does the updating, so OpenCode doesn't prompt to update itself as well.
 
 Check that the config loads and the box answers:
 
 ```bash
-opencode run --model ubuntu-server/qwen4-35b-a3b "Reply with just: ok"
+opencode run --model ubuntu-server/muse-glimmer-1.5-30b "Reply with just: ok"
 ```
 
 The `run` command should print `ok` (after the thinking, if shown). An error about JSON or an unknown field means a typo in the file.
@@ -180,7 +180,7 @@ cd ~/some/repo
 opencode
 ```
 
-The model shown should be **Qwen4 35B-A3B (ubuntu-server)**. `/models` should list only that one model. If it lists others, the `policies` block didn't load: check the file for typos.
+The model shown should be **Muse Glimmer 1.5 30B (ubuntu-server)**. `/models` should list only that one model. If it lists others, the `policies` block didn't load: check the file for typos.
 
 Ask something small, for example: *"List the files in this repo and explain what the main package does."*
 
@@ -189,11 +189,11 @@ What to expect:
 - **First answer:** about 10 s before text appears. OpenCode's system prompt and tool definitions are larger than Pi's.
 - **Later turns:** a few seconds each, thanks to the server's prompt cache.
 - **Generation speed:** about 47 tokens/s. Thinking appears first.
-- OpenCode's hidden `title` agent names each new session with a short extra request to the same model. It takes its turn in the queue.
+- OpenCode's hidden `title` agent names each new session with a short extra request to the same model. It uses the second slot, or waits in the queue.
 
 Then a test with tools: *"Add a function that reverses a string, with a table-driven test, and run the test."* Check `git diff` afterwards.
 
-Besides the default **build** agent, OpenCode ships a **plan** agent that can read and think but not edit files. Use it to have Qwen propose an approach before letting **build** change anything.
+Besides the default **build** agent, OpenCode ships a **plan** agent that can read and think but not edit files. Use it to have the model propose an approach before letting **build** change anything.
 
 ## 7. The box is offline (evenings)
 
@@ -211,11 +211,11 @@ opencode service restart       # the background server keeps the old version unt
 | Symptom | Likely cause / fix |
 |---|---|
 | `401` / unauthorized | The key file is wrong or empty. `wc -c ~/.config/ubuntu-server/api-key` should print `64`. A missing file is replaced with an empty string, not reported as an error |
-| `Model unavailable: ubuntu-server/qwen4-35b-a3b` | Typo in the `models` key, or the `provider.use` allow line doesn't say `ubuntu-server` |
+| `Model unavailable: ubuntu-server/muse-glimmer-1.5-30b` | Typo in the `models` key, or the `provider.use` allow line doesn't say `ubuntu-server` |
 | `/models` shows cloud or free models | The `policies` block is missing or invalid. Invalid statements are dropped with a warning in the server log |
 | Connection refused / timeout | The box is off, the service is down (`ssh ubuntu-server systemctl status llama-server`), or the firewall (guide 04 §7) |
 | Requests time out on very long prompts | Raise `headerTimeout` further, or compact earlier (`buffer: "30%"`) |
 | `exceed_context_size_error` | `limit` is missing, so OpenCode assumes 200K. Check the model's `limit` block |
 | The model tries to read images | `capabilities.input` is missing, so OpenCode assumed image input |
 | A config change has no effect | Config reloads automatically, but a request already running keeps its old settings. If in doubt: `opencode service restart` |
-| Session stalls mid-task for a long time | Check `journalctl -u llama-server -f` on the box. Another client (Pi, a Claude Code `local-agent` job) may be holding the single slot |
+| Session stalls mid-task for a long time | Check `journalctl -u llama-server -f` on the box. Another client (Pi, a Claude Code `local-agent` job) may be holding both slots |
