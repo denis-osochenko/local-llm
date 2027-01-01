@@ -1,6 +1,6 @@
 # 05 — Claude Code (Mac) → local sub-agents on the box
 
-**Result:** your normal Claude Code sessions keep using Anthropic models through rtk, exactly as today. They gain a **`local-agent`** sub-agent that hands self-contained tasks (write or run tests, implement a well-specified piece) to a headless Claude Code session running on Qwen4 35B-A3B on the box. When the box is off (you're in Windows), only that sub-agent is unavailable, and Claude does the work itself.
+**Result:** your normal Claude Code sessions keep using Anthropic models through rtk, exactly as today. They gain a **`local-agent`** sub-agent that hands self-contained tasks (write or run tests, implement a well-specified piece) to a headless Claude Code session running on Muse Glimmer 1.5 30B on the box. When the box is off (you're in Windows), only that sub-agent is unavailable, and Claude does the work itself.
 
 **Starts from:** guide 04 finished, `curl http://192.168.100.15:8080/health` answers from the Mac, and you have the API key from guide 04, step 4.
 
@@ -15,7 +15,7 @@ localagents (MCP server, on the Mac)
       │ starts a headless `claude` job in your repo (or a git worktree)
       │ with its own env: ANTHROPIC_BASE_URL → localagents' shim → the box
       ▼
-llama-server on 192.168.100.15:8080 (Qwen4 35B-A3B, 160K, one request at a time + queue)
+llama-server on 192.168.100.15:8080 (Muse Glimmer 1.5 30B, 2 × 256K, two requests at a time + queue)
 ```
 
 The tool is [localagents](https://github.com/ccebelenski/localagents) (MIT). These parts of it matter for your setup. All were checked in its source at commit `e31b559` (2026-11-18):
@@ -24,8 +24,8 @@ The tool is [localagents](https://github.com/ccebelenski/localagents) (MIT). The
 - **It fixes the Claude Code ↔ Qwen rough edges for you:**
   - It sets `CLAUDE_CODE_ATTRIBUTION_HEADER=0` per job, so the server's prompt cache keeps working.
   - It folds Claude Code's mid-conversation system messages into the prompt. Without that, Qwen's chat template rejects the request with *"System message must be at the beginning"*.
-  - It tells the job the model's real context window (160K, read from the server), so Claude Code compacts in time instead of dying on `exceed_context_size_error`.
-- **Queueing:** it reads the server's slot count (`/slots`) and queues jobs itself. With one slot, a second job waits its turn.
+  - It tells the job the model's real context window (256K, read from the server), so Claude Code compacts in time instead of dying on `exceed_context_size_error`.
+- **Queueing:** it reads the server's slot count (`/slots`) and queues jobs itself. With two slots, a third job waits its turn.
 - **Isolation:** each job can run in its own **git worktree** (`isolation: worktree`). Its changes come back as a diff for the main session to review.
 - **Box offline:** `list_models` shows the endpoint as down, and `run_agent` returns `model_unavailable` instead of hanging.
 
@@ -59,7 +59,7 @@ export ubuntu_server_key='<api key from guide 04>'
 localagents check --url http://192.168.100.15:8080 --api-key "$ubuntu_server_key"
 ```
 
-It should identify **llama.cpp**, the model, and a **163840** window, and print a suggested `models.yaml` entry. If it lists missing launch flags, add them to `/etc/llama/qwen.env` on the box (guide 04 already includes `--metrics`, which localagents needs).
+It should identify **llama.cpp**, the model, and a **262144** window, and print a suggested `models.yaml` entry. If it lists missing launch flags, add them to `/etc/llama/muse.env` on the box (guide 04 already includes `--metrics`, which localagents needs).
 
 ## 4. Configuration file
 
@@ -73,7 +73,7 @@ Edit `~/.config/localagents/models.yaml`. Keep the example's `defaults:` block, 
 
 ```yaml
 defaults:
-  model: qwen4-35b-a3b                 # the --alias from guide 04
+  model: muse-glimmer-1.5-30b                 # the --alias from guide 04c
   permission_mode: acceptEdits
   allowed_tools: [Read, Edit, Write, Glob, Grep, Bash, WebFetch]
   disallowed_tools: [Agent, Task]    # local jobs may not spawn their own sub-agents
@@ -144,7 +144,7 @@ localagents check     # claude-code: ok, auto-background: ok, relay: ok
 Add this to your global `~/.claude/CLAUDE.md`. It is your file, so add it yourself and adjust it to taste:
 
 ```markdown
-## Local sub-agents (Qwen4 35B-A3B on ubuntu-server)
+## Local sub-agents (Muse Glimmer 1.5 30B on ubuntu-server)
 
 A local model is available through the `local-agent` sub-agent (localagents MCP, tools `mcp__local__*`).
 Use it for self-contained, well-specified work:
@@ -154,8 +154,8 @@ Use it for self-contained, well-specified work:
 
 How:
 - Call `mcp__local__list_models` first. If `ubuntu-server` is down or not serving, do the work yourself (normal sub-agent) and say so in one line.
-- Start the prompt with `model: qwen4-35b-a3b` and `isolation: worktree`, then `---`, then a self-contained brief: goal, files, constraints, how to verify.
-- One local job at a time is the norm (the box has one slot; extra jobs queue).
+- Start the prompt with `model: muse-glimmer-1.5-30b` and `isolation: worktree`, then `---`, then a self-contained brief: goal, files, constraints, how to verify.
+- Two local jobs at a time is the norm (the box has two slots; extra jobs queue).
 - Review the returned diff yourself before applying or committing it. Never commit local-agent output unreviewed.
 
 Do not delegate: architecture or design decisions, anything security-sensitive, cross-cutting refactors, or tasks needing the conversation's context.
@@ -192,7 +192,7 @@ Ask for another local task. Claude should see `ubuntu-server` down in `list_mode
 
 - `localagents` serves a monitor page at **http://127.0.0.1:8765** (localhost only, no login): running jobs, queue, tokens, compactions.
 - Optional status line: add its two lines to your status line script, as `INSTALL.md` §4a.4 in the checkout describes.
-- **Compactions** on a job mean the task outgrew 160K. Split the task into smaller briefs rather than raising the context.
+- **Compactions** on a job mean the task outgrew 256K. Split the task into smaller briefs rather than raising the context.
 
 ## 9. Optional, experimental: rtk delegation tasks → the box
 
@@ -214,7 +214,7 @@ Before enabling it:
    ```toml
    [upstream.ubuntu-server]
    provider    = "anthropic"            # llama-server speaks /v1/messages
-   model       = "qwen4-35b-a3b"
+   model       = "muse-glimmer-1.5-30b"
    base_url    = "http://192.168.100.15:8080"
    api_key_env = "ubuntu-server_KEY"
 

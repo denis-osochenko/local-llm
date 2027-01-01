@@ -1,0 +1,32 @@
+#!/bin/bash
+# Succeed only if llama-server can use an NVIDIA GPU. Runs as ExecStartPre of
+# llama-server.service: without a GPU, llama-server starts on the CPU and
+# reports healthy, only very slowly.
+#
+# usage: require-gpu LLAMA_SERVER
+# Retries for about 20 s, because the driver can still be loading at boot.
+
+tries=10
+server=${1:-}
+if [ "$#" -ne 1 ] || [ ! -x "$server" ]; then
+  echo "usage: require-gpu LLAMA_SERVER (path to the llama-server binary)" >&2
+  exit 2
+fi
+
+# --list-devices exits 0 and prints "(none)" without a GPU: check the output.
+i=1
+while :; do
+  out=$("$server" --list-devices 2>&1)
+  gpu=$(printf '%s\n' "$out" | grep -E '^[[:space:]]*CUDA[0-9]+:' | head -n 1)
+  if [ -n "$gpu" ]; then
+    echo "require-gpu: found$gpu"
+    exit 0
+  fi
+  [ "$i" -lt "$tries" ] || break
+  i=$((i + 1))
+  sleep 2
+done
+
+echo "require-gpu: no usable NVIDIA GPU; not starting llama-server on the CPU. Check nvidia-smi and guide 03, Troubleshooting. Last output:" >&2
+printf '%s\n' "$out" >&2
+exit 1

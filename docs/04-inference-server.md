@@ -4,7 +4,7 @@
 
 **Starts from:** guide 03 finished and `nvidia-smi` working.
 
-**Now superseded for the model:** the box serves Qwen4 35B-A3B since guide 04b (`/etc/llama/active.env` → `qwen4.env`). This guide still describes the base install (llama.cpp, service, firewall, API key) and the 27B config, which stays as the rollback (`qwen.env`).
+**Now superseded for the model:** the box serves Qwen4 35B-A3B since guide 04b, and Muse Glimmer 1.5 since guide 04c (`/etc/llama/active.env` → `muse.env`). This guide still describes the base install (llama.cpp, service, firewall, API key) and the 27B config, which stays as the rollback (`qwen.env`). The one-request-at-a-time parts below apply to that config; Muse runs two at once (guide 04c).
 
 ## Chosen configuration, and why
 
@@ -119,6 +119,14 @@ The sampling values are the model card's recommended settings for thinking mode,
 
 ## 6. systemd service
 
+First install the GPU check, from this repo on the **Mac**:
+
+```bash
+scp scripts/box/require-gpu ubuntu-server:/tmp/ && ssh ubuntu-server 'sudo install -m 755 /tmp/require-gpu /usr/local/bin/require-gpu && rm /tmp/require-gpu'
+```
+
+Without a usable GPU, llama-server starts on the CPU and reports healthy, only very slowly. With the check, the service fails to start instead, logs the reason and tries again every 10 s. Then, on the box:
+
 ```bash
 sudo tee /etc/systemd/system/llama-server.service >/dev/null <<'EOF'
 [Unit]
@@ -131,6 +139,8 @@ User=llm
 Group=llm
 EnvironmentFile=/etc/llama/qwen.env
 Environment=LD_LIBRARY_PATH=/opt/llama.cpp/current
+# refuse to start without the GPU (otherwise it runs on the CPU and looks healthy)
+ExecStartPre=/usr/local/bin/require-gpu /opt/llama.cpp/current/llama-server
 # $LLAMA_ARGS unquoted: systemd splits it into separate arguments
 ExecStart=/opt/llama.cpp/current/llama-server $LLAMA_ARGS
 Restart=on-failure
@@ -260,6 +270,7 @@ sudo systemctl restart llama-server
 
 ## Troubleshooting
 
+- **`require-gpu: no usable NVIDIA GPU` in the journal:** the driver isn't working. Fix it with guide 03, Troubleshooting; the service then starts by itself within about 30 s, or after the reboot.
 - **`error while loading shared libraries: libcudart.so.13`:** `LD_LIBRARY_PATH` is missing, or the cudart tarball wasn't extracted into the same directory.
 - **`CUDA driver version is insufficient`:** you picked the CUDA 13.5 build but the driver supports an older CUDA. Use the `cuda-12.8` build.
 - **Prompt processing is very slow while generation is normal:** the K and V cache types don't match. Check `qwen.env`.

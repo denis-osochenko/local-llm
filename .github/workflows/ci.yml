@@ -23,6 +23,7 @@ jobs:
           persist-credentials: false
       - run: /bin/bash scripts/tests/test_box_win.sh
       - run: /bin/bash scripts/tests/test_mac_win.sh
+      - run: /bin/bash scripts/tests/test_require_gpu.sh
   # The required check: one stable name, whatever the matrix holds.
   ci:
     needs: [win]
