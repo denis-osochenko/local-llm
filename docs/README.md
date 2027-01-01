@@ -5,6 +5,7 @@
 ## Why
 
 - **Cheaper Claude Code.** I work in Claude Code on Anthropic models all day. Many sub-tasks are small and self-contained: write tests for a given file, implement an isolated piece with a clear interface, do a mechanical rename. A local model can do those for free, while the main agent on Anthropic models plans, delegates and reviews every result.
+  - **Update, January 2027: the saving turned out to be small.** From 10 to 31 December 2026 the local model ran 206 jobs, and the same tokens on Haiku 5.5 would have cost about $5 at API prices. Claude also spends tokens on describing each task and reviewing each result. My [benchmark of 15 ways to build a feature](https://www.linkedin.com/pulse/what-best-way-write-code-claude-2027-can-local-model-gaming-denys-edcnf/) found no evidence that a local model is worth using instead of Haiku.
 - **Hardware I already own.** My gaming PC has an RTX 4090 that sits idle during the day. Running the model on it costs nothing extra.
 - **Windows stays.** I still play games on that PC in the evenings, with Secure Boot on for anti-cheat. So the PC dual-boots: Ubuntu by default, Windows when I want it. While it runs Windows, the local model is offline, and that's fine.
 
