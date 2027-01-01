@@ -32,7 +32,7 @@ Same brief word for word, same starting commit, `isolation: worktree`, one run p
 | 4 | rename 3 env vars across scripts, tests, 2 docs, leave `docs/plans/` alone | pass | 97 s | pass (diff identical to 27B's) | 18 s |
 | 5 | win Task 1 brief verbatim (base `b4662df`; needed a review-fix round on the 27B on 2026-12-09) | **fail**: 15/15 tests green, but the same review findings again (a fake-setup failure falls through to real commands, the dry run refuses while busy) | 870 s | **fail ×2**: thought for 17–25K tokens after reading the plan, then ended the turn with no tool call and an empty result | 179 s, 147 s |
 
-**Pass count: 27B 3/5, Qwen4 4/5.** Qwen4 jobs ran 3–5× faster in wall time.
+**Pass count: 27B 3/5, Qwen4 4/5.** Qwen4 writes about 4–7× faster (tokens/s, see the speed table). Jobs also finished about 3–6× sooner, except the bug fix (task 3), which took almost twice as long.
 
 Tool calling worked end to end on Qwen4: edits, shell commands, test runs.
 
